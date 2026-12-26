@@ -10,6 +10,8 @@
 
 [![Scribo showing the editable quick-start board and the open session menu](assets/session-preview.png)](assets/session-preview.png)
 
+[Get started](#get-started) · [Screenshots](#screenshots) · [Keyboard shortcuts](#keyboard-shortcuts) · [Build and test](#build-and-test)
+
 ## Get started
 
 **To use editable sessions, run this source checkout** on Windows 10 or 11 with the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). From the project directory, run `dotnet run --project Scribo.csproj -c Release` or double-click `run.bat`. In a source checkout with an SDK, the launcher builds Release first, even if an older executable is present. In an extracted release package it starts the bundled executable.
@@ -22,6 +24,29 @@
 ### Published downloads
 
 The [v1.0.0 full Windows x64 package](https://github.com/0xPyAI/scribo/releases/download/v1.0.0/Scribo-v1.0.0-win-x64-Full-Package.zip) includes its runtime. The [v1.0.0 standalone executable](https://github.com/0xPyAI/scribo/releases/download/v1.0.0/Scribo.exe) requires the [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0). These downloads predate editable sessions and canvas-only PNG export. See [GitHub Releases](https://github.com/0xPyAI/scribo/releases) for published builds.
+
+## Screenshots
+
+### Annotate a chart
+
+The yellow note, arrow and circle are Scribo drawings over a sample chart. Use the camera (`C`) to capture the chart with your annotations. Use `Ctrl+E` to export just the yellow marks on a transparent background.
+
+[![Scribo highlighting 240 Saturday library visits on a chart, with the camera menu open](assets/screen-annotations.png)](assets/screen-annotations.png)
+
+### Teach beside a slide
+
+Right-click the board button, choose **Classroom Greenboard** and select the right-hand split. The slide stays interactive on the left while you work through the problem on the right.
+
+[![A triangle on the left and a split greenboard on the right showing three numbered steps to find the missing side](assets/split-board.png)](assets/split-board.png)
+
+### Try the drawing tools
+
+Open the [Venn diagram](examples/Venn-diagram.scribo) with `Ctrl+O` and press `S` to move a filled ellipse. In [Field notes](examples/Field-notes.scribo), press `T` and double-click the heading to edit it. Click either screenshot for a closer look.
+
+<p align="center">
+  <a href="assets/shapes.png"><img src="assets/shapes.png" width="380" alt="Shapes menu with ellipse and fill selected above a Venn diagram of even and prime numbers"></a>
+  <a href="assets/text-editing.png"><img src="assets/text-editing.png" width="380" alt="Editing the Field notes heading in bold italic Georgia on a ruled board with the formatting menu open"></a>
+</p>
 
 ## Save and share
 
@@ -37,7 +62,7 @@ A purple dot on the folder marks unsaved changes. Scribo prompts before closing,
 
 ## Annotate and present
 
-![Scribo toolbar with board navigation, the session folder and the screenshot camera](assets/toolbar-preview.png)
+[![Scribo toolbar with board navigation, the session folder and the screenshot camera](assets/toolbar-preview.png)](assets/toolbar-preview.png)
 
 - **Tools.** Click an active drawing tool again to return to the cursor. Select a color from the palette and set the stroke thickness from 1 to 40 pixels. The fine, medium and bold presets use 2, 5 and 12 pixels.
 - **Select.** Click or lasso annotations to move, resize, recolor or delete them. Hold `Alt` while drawing to select temporarily. Change the hold key in Settings. The eraser removes ink strokes. Use Select and Delete for notes, badges and filled shapes.
