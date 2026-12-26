@@ -63,6 +63,15 @@ public class AppSettings
     public bool KeystrokesEnabled { get; set; } = false;
     public bool CursorHaloEnabled { get; set; } = false;
     public bool VanishingLaserEnabled { get; set; } = true;
+    public int Magnification { get; set; } = 2;
+    public int LensDiameter { get; set; } = 240;
+    public bool PartialEraser { get; set; }
+    public int EraserDiameter { get; set; } = 18;
+    public bool RecognizeShapes { get; set; }
+    public string[] FavoriteColors { get; set; } = [];
+    public string QuickSaveFolder { get; set; } = "";
+    public int TimerMinutes { get; set; } = 25;
+    public int BreakMinutes { get; set; } = 5;
 
     // Tool & Action Hotkeys (Serialized as clean key names)
     public string KeySelect { get; set; } = "S";

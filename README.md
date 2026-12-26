@@ -10,7 +10,7 @@
 
 [![Scribo showing the editable quick-start board and the open session menu](assets/session-preview.png)](assets/session-preview.png)
 
-[Get started](#get-started) · [Screenshots](#screenshots) · [Keyboard shortcuts](#keyboard-shortcuts) · [Build and test](#build-and-test)
+[Get started](#get-started) · [Screenshots](#screenshots) · [Tools](#tools) · [Keyboard shortcuts](#keyboard-shortcuts) · [Build and test](#build-and-test)
 
 ## Get started
 
@@ -48,6 +48,23 @@ Open the [Venn diagram](examples/Venn-diagram.scribo) with `Ctrl+O` and press `S
   <a href="assets/text-editing.png"><img src="assets/text-editing.png" width="380" alt="Editing the Field notes heading in bold italic Georgia on a ruled board with the formatting menu open"></a>
 </p>
 
+## Tools
+
+Click the four blue tiles or press `F7`. Right-click anywhere on the drawing surface or press `F2` for a tool wheel at the pointer.
+
+<p align="center">
+  <a href="assets/tools.png"><img src="assets/tools.png" width="352" alt="Scribo Tools menu with drawing, presentation and capture controls"></a>
+  <a href="assets/wheel.png"><img src="assets/wheel.png" width="280" alt="Circular tool wheel with pen, marker, laser, text, steps, shapes, eraser and selection"></a>
+</p>
+
+- **Custom color** accepts RGB sliders, opacity and hex values such as `#1464EF`. Save up to eight favorites, right-click one to remove it and choose Apply. **Eyedropper** freezes the screen so you can click a color. Press `Esc` to cancel.
+- **Smart shapes** straightens single pen strokes that resemble lines, arrows, rectangles or ellipses. Toggle it off for handwriting. The setting is off by default.
+- **Eraser options** switches between removing whole strokes and erasing only the touched area. Set the diameter from 4 to 100 pixels. You can also right-click the eraser.
+- **Magnifier** adjusts the lens from 2× to 8× and its diameter from 120 to 480 pixels. Right-click the magnifier for its controls.
+- **Replay ink** draws the current strokes in order over the existing objects. Playback uses a steady pace. `Esc`, a tool change or a new stroke ends playback without changing history.
+- **Timer & breaks** counts down a talk and optionally starts a break. Reopen the controls to pause, resume, restart or dismiss the timer.
+- **Quick save** writes a timestamped PNG of all displays and visible marks. Pick a folder on first use. Change it in Tools or the camera menu.
+
 ## Save and share
 
 | What you want | Where to find it | What the file contains |
@@ -65,13 +82,13 @@ A purple dot on the folder marks unsaved changes. Scribo prompts before closing,
 [![Scribo toolbar with board navigation, the session folder and the screenshot camera](assets/toolbar-preview.png)](assets/toolbar-preview.png)
 
 - **Tools.** Click an active drawing tool again to return to the cursor. Select a color from the palette and set the stroke thickness from 1 to 40 pixels. The fine, medium and bold presets use 2, 5 and 12 pixels.
-- **Select.** Click or lasso annotations to move, resize, recolor or delete them. Hold `Alt` while drawing to select temporarily. Change the hold key in Settings. The eraser removes ink strokes. Use Select and Delete for notes, badges and filled shapes.
+- **Select.** Click or lasso annotations to move, resize, recolor or delete them. Hold `Alt` while drawing to select temporarily. Change the hold key in Settings. Hold `F6` to interact with the app under desktop ink and release to continue drawing. Use Select and Delete for notes, badges and filled shapes.
 - **Shapes.** Open the shape dropdown or right-click the tool. Choose a rectangle, ellipse, line, arrow or double arrow. Fill applies to rectangles and ellipses. After drawing a shape, Scribo returns to the cursor.
 - **Text.** Click to type. `Enter` commits, `Shift+Enter` inserts a line break and `Esc` cancels the edit. With Text active, double-click a note to reopen it. The typography menu has ten fonts, size presets from 14 to 96 pixels and bold, italic and underline controls.
 - **Numbered steps.** Click to stamp badges. Each canvas has its own sequence. Right-click the badge tool to restart at 1.
 - **Boards.** Choose white, grid, ruled, dots, greenboard or frosted glass. All pages use the same paper and split layout. The exposed half of a split stays available for other apps. Switching sides moves the canvas with the paper. Switch to Full to reveal ink outside the split width.
 - **History.** The desktop and each page keep up to 100 edits independently, including text, filled shapes, badges, moves, formatting, deletion and clearing. Switching pages preserves history. Opening a file starts fresh history.
-- **Presentation.** Use spotlight, a 2× magnifier, cursor halo, click rings and laser trails. Laser ink fades after about two seconds by default. Disable vanishing ink in Settings to keep laser marks as ordinary ink.
+- **Presentation.** Use spotlight, an adjustable magnifier, cursor halo, click rings and laser trails. Laser ink fades after about two seconds by default. Disable vanishing ink in Settings to keep laser marks as ordinary ink.
 
 ## Keyboard shortcuts
 
@@ -80,6 +97,9 @@ These are the defaults while the toolbar or drawing surface has focus. Scribo re
 | Shortcut | Action |
 | --- | --- |
 | `Alt+S` or `F8` | Restore Scribo from the tray or taskbar |
+| `F2`, `F7` | Tool wheel, Tools menu |
+| Hold `F6` | Temporarily click through desktop ink |
+| `Ctrl+Shift+C` | Quick save a screenshot of all displays |
 | `Ctrl+N`, `Ctrl+O` | New session, open session |
 | `Ctrl+S`, `Ctrl+Shift+S` | Save, save as |
 | `Ctrl+E`, `C` | Export drawing as PNG, open screenshot menu |

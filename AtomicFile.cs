@@ -5,7 +5,7 @@ namespace Scribo;
 internal static class AtomicFile
 {
     // Keep the previous file intact until encoding and flushing have both succeeded.
-    public static void Write(string path, Action<Stream> write)
+    public static void Write(string path, Action<Stream> write, bool overwrite = true)
     {
         string target = Path.GetFullPath(path);
         string temp = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
@@ -17,7 +17,7 @@ internal static class AtomicFile
                 write(stream);
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temp, target, overwrite: true);
+            File.Move(temp, target, overwrite);
         }
         catch
         {

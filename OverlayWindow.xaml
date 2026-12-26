@@ -17,6 +17,8 @@
                        PreviewMouseLeftButtonDown="InkCanvas_PreviewMouseDown"
                        PreviewMouseMove="InkCanvas_PreviewMouseMove"
                        PreviewMouseLeftButtonUp="InkCanvas_PreviewMouseUp"/>
+            <InkCanvas x:Name="replayCanvas" Background="Transparent" IsHitTestVisible="False"
+                       EditingMode="None" Visibility="Collapsed"/>
             <InkPresenter x:Name="laserLayer" IsHitTestVisible="False"/>
             <Canvas x:Name="shapePreviewCanvas" IsHitTestVisible="False" Background="Transparent"/>
         </Grid>
@@ -49,14 +51,15 @@
                 </Border.Effect>
                 <Grid ClipToBounds="True">
                     <Grid.Clip>
-                        <EllipseGeometry Center="116.5,116.5" RadiusX="116.5" RadiusY="116.5"/>
+                        <EllipseGeometry x:Name="lensClip" Center="116.5,116.5" RadiusX="116.5" RadiusY="116.5"/>
                     </Grid.Clip>
                     <Image x:Name="magnifierImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <!-- Target Crosshair -->
-                    <Path Data="M116.5 106.5 L116.5 126.5 M106.5 116.5 L126.5 116.5" Stroke="#A0FFFFFF" StrokeThickness="1.5"/>
+                    <Path Data="M10 0V20 M0 10H20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Stroke="#A0FFFFFF" StrokeThickness="1.5"/>
                     <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14"
                             Background="#0F172A" CornerRadius="8" Padding="7,2.5">
-                        <TextBlock Text="2× ZOOM" Foreground="#FFE600" FontSize="10.5" FontWeight="ExtraBold"/>
+                        <TextBlock x:Name="lensLabel" Text="2× ZOOM" Foreground="#FFE600" FontSize="10.5" FontWeight="ExtraBold"/>
                     </Border>
                 </Grid>
             </Border>
@@ -75,6 +78,12 @@
                 </Ellipse.RenderTransform>
             </Ellipse>
         </Canvas>
+
+        <Border x:Name="presentationHud" Visibility="Collapsed" IsHitTestVisible="False" Background="#F00F172A"
+                CornerRadius="14" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="22" Padding="16,9" BorderBrush="#64748B" BorderThickness="1">
+            <TextBlock x:Name="presentationLabel" Foreground="#FFE600" FontSize="18" FontWeight="Bold"/>
+        </Border>
 
         <!-- Floating Keystroke Visualizer HUD -->
         <Border x:Name="keystrokeHud" HorizontalAlignment="Center" VerticalAlignment="Bottom"

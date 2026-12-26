@@ -174,8 +174,13 @@ public partial class OverlayWindow : Window
         };
 
         inkCanvas.StrokeCollected += InkCanvas_StrokeCollected;
-        inkCanvas.LostMouseCapture += (s, e) => CancelShape();
-        inkCanvas.StrokeErased += (s, e) => RecordCanvas();
+        inkCanvas.LostMouseCapture += (s, e) => { CancelShape(); FinishErase(); };
+        inkCanvas.LostStylusCapture += (s, e) => FinishErase();
+        inkCanvas.StrokeErased += (s, e) =>
+        {
+            if (inkCanvas.IsMouseCaptureWithin || inkCanvas.IsStylusCaptureWithin) _erasePending = true;
+            else RecordCanvas();
+        };
         inkCanvas.SelectionMoved += (s, e) => RecordCanvas();
         inkCanvas.SelectionResized += (s, e) => RecordCanvas();
         // Native cut/paste commands do not raise StrokeCollected or StrokeErased.
@@ -192,6 +197,7 @@ public partial class OverlayWindow : Window
         {
             if (!IsVisible)
             {
+                StopReplay();
                 _cursorTrackingTimer?.Stop();
                 _cursorTrackingTimer = null;
                 _keystrokeHideTimer?.Stop();
@@ -477,7 +483,11 @@ public partial class OverlayWindow : Window
     #endregion
 
     #region Text & Step Badges
-    public void CommitActiveText() => FinishText(cancel: false);
+    public void CommitActiveText()
+    {
+        FinishErase();
+        FinishText(cancel: false);
+    }
 
     internal void FinishText(bool cancel)
     {
@@ -623,6 +633,8 @@ public partial class OverlayWindow : Window
 
     public void SetTool(ToolType tool)
     {
+        StopReplay();
+        FinishErase();
         CommitActiveText();
         CancelShape();
         _currentTool = tool;
@@ -640,7 +652,7 @@ public partial class OverlayWindow : Window
         foreach (var stroke in inkCanvas.GetSelectedStrokes())
         {
             var da = stroke.DrawingAttributes;
-            var newColor = da.IsHighlighter ? Color.FromArgb(120, color.R, color.G, color.B) : color;
+            var newColor = da.IsHighlighter ? HighlighterColor(color) : color;
             if (da.Color == newColor) continue;
             da.Color = newColor;
             updated = true;
@@ -706,12 +718,13 @@ public partial class OverlayWindow : Window
             Width = _currentSize,
             Height = _currentSize,
             FitToCurve = true,
-            IsHighlighter = _currentTool == ToolType.Highlighter
+            IsHighlighter = _currentTool == ToolType.Highlighter && _currentColor.A == 255
         };
 
         if (_currentTool == ToolType.Highlighter)
         {
-            da.Color = Color.FromArgb(120, _currentColor.R, _currentColor.G, _currentColor.B);
+            da.Color = HighlighterColor(_currentColor);
+            da.StylusTip = StylusTip.Rectangle;
             da.Width = _currentSize * 2.5;
             da.Height = _currentSize * 2.5;
         }
@@ -730,7 +743,8 @@ public partial class OverlayWindow : Window
         }
         else if (_currentTool == ToolType.Eraser)
         {
-            inkCanvas.EditingMode = InkCanvasEditingMode.EraseByStroke;
+            inkCanvas.EraserShape = new EllipseStylusShape(EraserDiameter, EraserDiameter);
+            inkCanvas.EditingMode = PartialEraser ? InkCanvasEditingMode.EraseByPoint : InkCanvasEditingMode.EraseByStroke;
         }
         else if (_currentTool == ToolType.Select)
         {
@@ -752,6 +766,7 @@ public partial class OverlayWindow : Window
     #region Shape & Interaction Drawing
     private void InkCanvas_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        StopReplay();
         // Guard against strokes or clicks starting over the toolbar area
         if (_exclusionZone != Rect.Empty)
         {
@@ -799,7 +814,7 @@ public partial class OverlayWindow : Window
         shapePreviewCanvas.Children.Clear();
         var brush = new SolidColorBrush(_currentColor);
         var fillBrush = IsShapeFilled
-            ? new SolidColorBrush(Color.FromArgb(60, _currentColor.R, _currentColor.G, _currentColor.B))
+            ? new SolidColorBrush(Color.FromArgb((byte)(60 * _currentColor.A / 255), _currentColor.R, _currentColor.G, _currentColor.B))
             : Brushes.Transparent;
 
         if (_currentTool == ToolType.Rectangle)
@@ -954,7 +969,13 @@ public partial class OverlayWindow : Window
             FadeAndRemoveLaserStroke(e.Stroke);
             return;
         }
-        RecordStroke(e.Stroke);
+        var stroke = e.Stroke;
+        if (RecognizeShapes && _currentTool == ToolType.Pen && ShapeRecognition.Recognize(stroke) is Stroke shape)
+        {
+            inkCanvas.Strokes.Replace(stroke, new StrokeCollection { shape });
+            stroke = shape;
+        }
+        RecordStroke(stroke);
     }
 
     private void FadeAndRemoveLaserStroke(Stroke stroke)
@@ -1042,21 +1063,21 @@ public partial class OverlayWindow : Window
         // 2. Magnifier / Live Zoom Loupe Tracking
         if (_isMagnifierActive)
         {
-            int w = (int)Math.Round(120 * dpiX);
-            int h = (int)Math.Round(120 * dpiY);
+            double sample = (double)LensDiameter / Magnification;
+            int w = (int)Math.Round(sample * dpiX);
+            int h = (int)Math.Round(sample * dpiY);
             var bmp = ScreenCaptureHelper.CaptureRegion(pt.X - w / 2, pt.Y - h / 2, w, h);
             if (bmp != null)
             {
                 magnifierImage.Source = bmp;
             }
 
-            double loupeX = localX + 28;
-            double loupeY = localY - 120;
-            if (loupeX + 250 > ActualWidth) loupeX = localX - 268;
-            if (loupeY < 10) loupeY = localY + 28;
-
-            Canvas.SetLeft(magnifierBorder, Math.Clamp(loupeX, 10, Math.Max(10, ActualWidth - 260)));
-            Canvas.SetTop(magnifierBorder, Math.Clamp(loupeY, 10, Math.Max(10, ActualHeight - 260)));
+            double gap = sample / 2 + 12;
+            double loupeX = localX + gap;
+            double loupeY = localY - LensDiameter / 2;
+            if (loupeX + LensDiameter + 10 > ActualWidth) loupeX = localX - LensDiameter - gap;
+            Canvas.SetLeft(magnifierBorder, Math.Clamp(loupeX, 10, Math.Max(10, ActualWidth - LensDiameter - 10)));
+            Canvas.SetTop(magnifierBorder, Math.Clamp(loupeY, 10, Math.Max(10, ActualHeight - LensDiameter - 10)));
         }
 
         // 3. Cursor Halo & Click Ripple Tracking
@@ -1174,6 +1195,7 @@ public partial class OverlayWindow : Window
     #region History and sessions
     private void Record(CanvasPage page)
     {
+        StopReplay();
         if (page == Page) return;
         _document.Active.Record(page);
         DocumentChanged?.Invoke();
@@ -1186,6 +1208,7 @@ public partial class OverlayWindow : Window
 
     private void DisplayPage()
     {
+        StopReplay();
         CancelShape();
         laserLayer.Strokes.Clear();
         CanvasVisuals.Display(inkCanvas, Page);
@@ -1235,6 +1258,7 @@ public partial class OverlayWindow : Window
 
     internal void LoadSession(ScriboSession session)
     {
+        StopReplay();
         var next = new DrawingDocument(session);
         CommitActiveText();
         CancelShape();
@@ -1249,6 +1273,7 @@ public partial class OverlayWindow : Window
 
     public bool ToggleInkVisibility()
     {
+        StopReplay();
         CommitActiveText();
         CancelShape();
         laserLayer.Strokes.Clear();

@@ -71,7 +71,7 @@ internal static class ScreenCaptureHelper
         }
     }
 
-    internal static void SaveImage(BitmapSource bitmap, string path)
+    internal static void SaveImage(BitmapSource bitmap, string path, bool overwrite = true)
     {
         BitmapEncoder encoder = Path.GetExtension(path).ToLowerInvariant() switch
         {
@@ -80,6 +80,6 @@ internal static class ScreenCaptureHelper
             _ => throw new InvalidDataException("Choose a PNG or JPEG image file.")
         };
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        AtomicFile.Write(path, encoder.Save);
+        AtomicFile.Write(path, encoder.Save, overwrite);
     }
 }

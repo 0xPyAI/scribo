@@ -48,18 +48,20 @@ internal static class CanvasVisuals
         return data;
     }
 
+    internal static DrawingAttributes Attributes(InkStroke data) => new()
+    {
+        Color = Unpack(data.Color),
+        Width = data.Width,
+        Height = data.Height,
+        IsHighlighter = data.Highlighter,
+        FitToCurve = data.FitToCurve,
+        IgnorePressure = data.IgnorePressure,
+        StylusTip = data.RectangularTip ? StylusTip.Rectangle : StylusTip.Ellipse
+    };
+
     private static Stroke CreateStroke(InkStroke data)
     {
-        var attributes = new DrawingAttributes
-        {
-            Color = Unpack(data.Color),
-            Width = data.Width,
-            Height = data.Height,
-            IsHighlighter = data.Highlighter,
-            FitToCurve = data.FitToCurve,
-            IgnorePressure = data.IgnorePressure,
-            StylusTip = data.RectangularTip ? StylusTip.Rectangle : StylusTip.Ellipse
-        };
+        var attributes = Attributes(data);
         var points = new StylusPointCollection(data.Points.Length);
         foreach (var p in data.Points)
             points.Add(new StylusPoint(p.X, p.Y, p.Pressure));
@@ -147,7 +149,7 @@ internal static class CanvasVisuals
     internal static void SetShapeColor(Shape shape, Color color)
     {
         shape.Stroke = new SolidColorBrush(color);
-        shape.Fill = new SolidColorBrush(Color.FromArgb(60, color.R, color.G, color.B));
+        shape.Fill = new SolidColorBrush(Color.FromArgb((byte)(60 * color.A / 255), color.R, color.G, color.B));
     }
 
     internal static Brush BadgeForeground(Color color) =>

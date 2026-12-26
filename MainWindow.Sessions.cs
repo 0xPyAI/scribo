@@ -15,7 +15,7 @@ public partial class MainWindow
     private bool _fileBusy;
     private bool _closingConfirmed;
 
-    private enum SessionAction { New, Open, Save, SaveAs, Export, CopyScreenshot, SaveScreenshot, Exit }
+    private enum SessionAction { New, Open, Save, SaveAs, Export, CopyScreenshot, SaveScreenshot, QuickSave, Exit }
 
     internal static string? DroppedSession(IDataObject data) =>
         data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] { Length: 1 } files &&
@@ -87,9 +87,9 @@ public partial class MainWindow
                 await ExportDrawingAsync();
                 return;
             }
-            if (action is SessionAction.CopyScreenshot or SessionAction.SaveScreenshot)
+            if (action is SessionAction.CopyScreenshot or SessionAction.SaveScreenshot or SessionAction.QuickSave)
             {
-                await ScreenshotAsync(action == SessionAction.CopyScreenshot);
+                await ScreenshotAsync(action);
                 return;
             }
 
@@ -182,9 +182,8 @@ public partial class MainWindow
             _trayHelper?.ShowBalloon("Drawing exported", "Saved the current canvas without capturing the desktop.");
     }
 
-    private async Task ScreenshotAsync(bool copy)
+    private async Task<BitmapSource> CaptureDesktopAsync()
     {
-        BitmapSource image;
         double previousOpacity = Opacity;
         try
         {
@@ -193,15 +192,44 @@ public partial class MainWindow
             Opacity = 0;
             await Dispatcher.Yield(DispatcherPriority.Background);
             NativeMethods.DwmFlush();
-            image = ScreenCaptureHelper.CaptureScreen();
+            return ScreenCaptureHelper.CaptureScreen();
         }
         finally
         {
             Opacity = previousOpacity;
             UpdateOverlayExclusionZone();
         }
+    }
 
-        if (copy)
+    private void ChooseQuickFolder_Click(object sender, RoutedEventArgs e)
+    {
+        CloseAllPopupsImmediately();
+        ChooseQuickFolder();
+    }
+
+    private bool ChooseQuickFolder()
+    {
+        var picker = new OpenFolderDialog { Title = "Choose a folder for full-screen screenshots" };
+        if (Directory.Exists(_settings.QuickSaveFolder)) picker.InitialDirectory = _settings.QuickSaveFolder;
+        if (picker.ShowDialog(this) != true) return false;
+        _settings.QuickSaveFolder = picker.FolderName;
+        _settings.Save();
+        return true;
+    }
+
+    private async Task ScreenshotAsync(SessionAction action)
+    {
+        if (action == SessionAction.QuickSave && !Directory.Exists(_settings.QuickSaveFolder) && !ChooseQuickFolder()) return;
+        var image = await CaptureDesktopAsync();
+        if (action == SessionAction.QuickSave)
+        {
+            string name = $"Scribo_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png";
+            string target = Path.Combine(_settings.QuickSaveFolder, name);
+            await WithBusyUi(() => ScreenCaptureHelper.SaveImage(image, target, overwrite: false));
+            if (_settings.ShowNotification) _trayHelper?.ShowBalloon("Screenshot saved", target);
+            return;
+        }
+        if (action == SessionAction.CopyScreenshot)
         {
             await ScreenCaptureHelper.CopyToClipboardAsync(image);
             if (_settings.ShowNotification)

@@ -1308,6 +1308,7 @@
 
                     <!-- Eraser -->
                     <RadioButton x:Name="toolEraser"
+                                 PreviewMouseRightButtonUp="EraserOptions_Click"
                                  GroupName="DrawingTools"
                                  Style="{StaticResource ToolRadioButtonStyle}"
                                  PreviewMouseLeftButtonDown="Tool_PreviewMouseLeftButtonDown"
@@ -1388,6 +1389,10 @@
                                     <RadioButton Style="{StaticResource ProColorSwatchStyle}" Background="#475569" Tag="#475569" ToolTip="Slate" PreviewMouseLeftButtonDown="Color_PreviewMouseDown" Click="Color_Click"/>
                                     <RadioButton Style="{StaticResource ProColorSwatchStyle}" Background="#0F172A" Tag="#0F172A" ToolTip="Carbon Black" PreviewMouseLeftButtonDown="Color_PreviewMouseDown" Click="Color_Click"/>
                                 </UniformGrid>
+                                <Button Style="{StaticResource ShapeMenuItemStyle}" Click="CustomColor_Click"
+                                        Content="Custom color…" FontWeight="SemiBold" Foreground="#0F172A"/>
+                                <Button Style="{StaticResource ShapeMenuItemStyle}" Click="SampleColor_Click"
+                                        Content="Pick from screen" FontWeight="SemiBold" Foreground="#0F172A"/>
                             </StackPanel>
                         </Border>
                     </Popup>
@@ -1786,6 +1791,33 @@
                               Width="14" Height="14" Stretch="Uniform"/>
                     </ToggleButton>
 
+                    <Grid VerticalAlignment="Center">
+                        <Button x:Name="btnTools" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Tools (F7)"
+                                AutomationProperties.Name="Tools" Click="Tools_Click">
+                            <UniformGrid Rows="2" Columns="2" Width="18" Height="18">
+                                <Rectangle Fill="#4F46E5" RadiusX="2" RadiusY="2" Margin="1"/>
+                                <Rectangle Fill="#0EA5E9" RadiusX="2" RadiusY="2" Margin="1"/>
+                                <Rectangle Fill="#0EA5E9" RadiusX="2" RadiusY="2" Margin="1"/>
+                                <Path Data="M4 0 V8 M0 4 H8" Stroke="#0F172A" StrokeThickness="2" Margin="1" Stretch="Uniform"/>
+                            </UniformGrid>
+                        </Button>
+                        <Popup x:Name="toolsPopup" PlacementTarget="{Binding ElementName=btnTools}"
+                               AllowsTransparency="True" StaysOpen="False">
+                            <Border Background="#FFFFFF" BorderBrush="#0F172A" BorderThickness="2"
+                                    CornerRadius="16" Padding="12" Width="392" Margin="5,4,7,7">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="0" ShadowDepth="5" Direction="315" Color="#0F172A" Opacity="0.25"/>
+                                </Border.Effect>
+                                <ScrollViewer x:Name="toolsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="toolsList" KeyboardNavigation.TabNavigation="Cycle"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                        <Popup x:Name="radialPopup" AllowsTransparency="True" StaysOpen="False" Placement="MousePoint">
+                            <Canvas x:Name="radialWheel" Width="300" Height="300" Background="Transparent"/>
+                        </Popup>
+                    </Grid>
+
                     <!-- Editable sessions and canvas-only export -->
                     <Grid x:Name="sessionContainer" VerticalAlignment="Center">
                         <Button x:Name="btnSession" Style="{StaticResource ToolbarButtonStyle}"
@@ -1923,11 +1955,12 @@
                                     BorderThickness="2"
                                     CornerRadius="14"
                                     Padding="8"
-                                    Width="180">
+                                    Width="222">
                                 <Border.Effect>
                                     <DropShadowEffect x:Name="screenshotShadow" BlurRadius="0" ShadowDepth="5" Direction="315" Color="#0F172A" Opacity="0.30"/>
                                 </Border.Effect>
                                 <StackPanel Orientation="Vertical">
+                                    <TextBlock Text="ALL DISPLAYS" Foreground="#4F46E5" Margin="6" FontSize="10" FontWeight="Bold"/>
                                     <!-- Option 1: Copy to Clipboard -->
                                     <Button x:Name="btnCopyClipboard"
                                             Style="{StaticResource ShapeMenuItemStyle}"
@@ -1976,6 +2009,10 @@
                                                        Margin="4,0,0,0"/>
                                         </Grid>
                                     </Button>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Click="SessionAction_Click" Tag="QuickSave"
+                                            Content="Quick save    Ctrl+Shift+C" FontWeight="SemiBold"/>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Click="ChooseQuickFolder_Click"
+                                            Content="Set quick save folder…" Foreground="#475569"/>
                                 </StackPanel>
                             </Border>
                         </Popup>

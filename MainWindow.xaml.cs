@@ -93,6 +93,7 @@ public partial class MainWindow : Window
         _overlayWindow.Show();
         _overlayWindow.Closing += OverlayWindow_Closing;
         _overlayWindow.PreviewKeyDown += MainWindow_KeyDown;
+        InitializeToolkit();
         Log("OverlayWindow shown");
 
         // Make MainWindow owned by OverlayWindow at the Win32 level so it stays permanently on top in Z-order
@@ -237,7 +238,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
-        if (_fileBusy)
+        if (_fileBusy || _toolBusy)
         {
             e.Cancel = true;
             return;
@@ -252,6 +253,7 @@ public partial class MainWindow : Window
         }
 
         if (_overlayWindow != null) _overlayWindow.Closing -= OverlayWindow_Closing;
+        StopToolkit();
         UninstallKeyboardHook();
         var hwnd = new WindowInteropHelper(this).Handle;
         NativeMethods.UnregisterHotKey(hwnd, HOTKEY_ID_PRIMARY);
@@ -1132,6 +1134,8 @@ public partial class MainWindow : Window
 
     private void CloseAllPopupsImmediately()
     {
+        toolsPopup.IsOpen = false;
+        radialPopup.IsOpen = false;
         HidePopupHwnd(sessionPopup);
         HidePopupHwnd(screenshotPopup);
         HidePopupHwnd(shapesPopup);
@@ -1311,7 +1315,7 @@ public partial class MainWindow : Window
         activeColorBadge.Fill = new SolidColorBrush(color);
         UpdateTextPreview();
         string hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
-        foreach (var child in FindVisualChildren<RadioButton>(colorStylePopup))
+        foreach (var child in FindVisualChildren<RadioButton>(colorStyleBorder))
         {
             if (child.Tag is string tag && string.Equals(tag, hex, StringComparison.OrdinalIgnoreCase))
             {
@@ -1379,10 +1383,10 @@ public partial class MainWindow : Window
         if (toolText != null) toolText.ToolTip = $"Text Tool ({_settings.KeyText}) — Click to type, arrow for font & styles";
         if (toolBadge != null) toolBadge.ToolTip = $"Step Badge ({_settings.KeyStepBadge}) — Click to place numbered steps. Right-click to reset";
         if (toolShapes != null) toolShapes.ToolTip = $"Shapes ({_settings.KeyShapes}) — Click to draw shape, arrow for shapes";
-        if (toolEraser != null) toolEraser.ToolTip = $"Stroke Eraser ({_settings.KeyEraser}) — Click to erase, click again for cursor mode";
+        if (toolEraser != null) toolEraser.ToolTip = $"{(_settings.PartialEraser ? "Partial" : "Stroke")} eraser ({_settings.KeyEraser}) — Right-click for options";
         if (btnBoard != null) btnBoard.ToolTip = $"Board Mode ({_settings.KeyBoard}) — Click for Whiteboard, arrow for styles";
         if (btnSpotlight != null) btnSpotlight.ToolTip = $"Screen Spotlight ({_settings.KeySpotlight}) — Dim background and highlight cursor";
-        if (btnMagnifier != null) btnMagnifier.ToolTip = $"Screen Magnifier ({_settings.KeyMagnifier}) — 2× Live zoom loupe following cursor";
+        if (btnMagnifier != null) btnMagnifier.ToolTip = $"Magnifier ({_settings.KeyMagnifier}) — {_settings.Magnification}×, right-click for options";
         if (btnToggleEye != null) btnToggleEye.ToolTip = $"Hide / Show Drawings ({_settings.KeyToggleInk})";
         if (btnClear != null) btnClear.ToolTip = $"Clear Canvas ({_settings.KeyClear})";
         if (btnScreenshot != null) btnScreenshot.ToolTip = $"Screenshot ({_settings.KeyScreenshot}) — Copy to Clipboard or Save to PC";
@@ -1461,6 +1465,11 @@ public partial class MainWindow : Window
             modifiers == (ModifierKeys.Control | ModifierKeys.Shift));
         if (_overlayWindow.IsEditingText && !saving)
             return;
+        if (HandleToolShortcut(key, modifiers, e.IsRepeat))
+        {
+            e.Handled = true;
+            return;
+        }
 
         if (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         {
@@ -1472,6 +1481,7 @@ public partial class MainWindow : Window
                 (Key.S, false) => SessionAction.Save,
                 (Key.S, true) => SessionAction.SaveAs,
                 (Key.E, false) => SessionAction.Export,
+                (Key.C, true) => SessionAction.QuickSave,
                 _ => null
             };
             if (action != null)
@@ -1769,7 +1779,7 @@ public partial class MainWindow : Window
     private void EnterHoldSelectMode()
     {
         if (_isHoldingKey) return;
-        if (_fileBusy || !IsEnabled || _overlayWindow?.IsVisible != true || _overlayWindow.IsEditingText) return;
+        if (_fileBusy || _toolBusy || _ghost || !IsEnabled || _overlayWindow?.IsVisible != true || _overlayWindow.IsEditingText) return;
         if (_overlayWindow.CurrentTool == ToolType.Cursor) return; // Don't interrupt desktop pass-through
 
         _isHoldingKey = true;
