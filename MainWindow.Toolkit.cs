@@ -23,6 +23,7 @@ public partial class MainWindow
         overlay.AllowDrop = true;
         overlay.PreviewDragOver += Session_DragOver;
         overlay.PreviewDrop += Session_Drop;
+        _windowTimer.Tick += (_, _) => FollowWindow();
         txtBoardPage.Cursor = Cursors.Hand;
         txtBoardPage.ToolTip = "Manage pages (Ctrl+G)";
         txtBoardPage.MouseLeftButtonUp += (_, _) => RunTool(PageManager);
@@ -34,7 +35,7 @@ public partial class MainWindow
         };
         overlay.IsVisibleChanged += (_, _) =>
         {
-            if (!overlay.IsVisible) EndGhost();
+            if (!overlay.IsVisible) { EndGhost(); EndLinkRequest(); }
         };
         overlay.ReplayChanged += RefreshPresentation;
         overlay.DocumentChanged += RefreshPresentation;
@@ -60,6 +61,8 @@ public partial class MainWindow
     {
         _ghostTimer.Stop();
         _clockTimer.Stop();
+        _following = false;
+        _windowTimer.Stop();
         _overlayWindow?.StopReplay();
         toolsPopup.IsOpen = radialPopup.IsOpen = false;
     }
@@ -78,6 +81,7 @@ public partial class MainWindow
             switch (key)
             {
                 case Key.I: if (!repeat) RunToolAsync(() => ImportImageAsync()); return true;
+                case Key.W: if (!repeat) RunTool(WindowInkOptions); return true;
                 case Key.V:
                     try { if (!Clipboard.ContainsImage()) return false; }
                     catch (System.Runtime.InteropServices.COMException) { return true; }
@@ -108,6 +112,9 @@ public partial class MainWindow
             case Key.F7:
                 if (!repeat) ShowTools();
                 return true;
+            case Key.Escape when _linkRequest != null:
+                EndLinkRequest();
+                return true;
             case Key.Escape when _overlayWindow?.PanMode == true:
                 _overlayWindow.SetPanMode(false);
                 return true;
@@ -131,6 +138,7 @@ public partial class MainWindow
     {
         if (_overlayWindow == null) return;
         _overlayWindow.SetPresentationMessage(_ghost ? "Click through   ·   release F6 to draw" :
+            _linkRequest != null ? "Switch to the window to link it   ·   Esc to cancel" :
             _overlayWindow.IsReplaying ? "Replaying ink   ·   Esc to stop" : _clock.Message);
     }
 
@@ -240,7 +248,9 @@ public partial class MainWindow
             new Tile("Pages", "\uE8FD", () => RunTool(PageManager), "Browse, duplicate and move pages · Ctrl+G"),
             new Tile("Layers", "\uE81E", () => RunTool(LayerManager), "Switch, hide or lock layers · Ctrl+L"),
             new Tile("Pan board", "\uE7C2", PanBoard, "Pan the board by dragging", _overlayWindow.PanMode),
-            new Tile("Zoom & fit", "\uE8A3", () => RunTool(BoardZoom), "Zoom the board or fit all content"));
+            new Tile("Zoom & fit", "\uE8A3", () => RunTool(BoardZoom), "Zoom the board or fit all content"),
+            new Tile("Window ink", "\uE8A7", () => RunTool(WindowInkOptions), "Link drawings to windows · Ctrl+W", _following),
+            new Tile("Recent sessions", "\uE81C", () => _ = RunSessionActionAsync(SessionAction.Recent), "Recent sessions and recovery · Ctrl+Shift+O"));
         Section("PRESENT",
             new Tile("Magnifier", "\uE71E", () => RunTool(MagnifierOptions), "Lens size and magnification", _overlayWindow.IsMagnifierActive),
             new Tile("Timer & breaks", "\uE916", () => RunTool(TimerOptions), Active: _clock.Active),

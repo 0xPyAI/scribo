@@ -6,20 +6,28 @@ using static Scribo.OverlayWindow;
 
 namespace Scribo;
 
+internal sealed record WindowSheet(Guid Id, string Name, CanvasPage Page);
+
 internal sealed record ScriboSession(int Version, CanvasPage Desktop, ImmutableArray<CanvasPage> Boards,
     int PageIndex, bool BoardActive, BoardMode BoardStyle, BoardSplitMode Layout)
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableList<WindowSheet>? Windows { get; init; }
     public static ScriboSession Empty { get; } = new(1, CanvasPage.Empty, [CanvasPage.Empty],
         0, false, BoardMode.Whiteboard, BoardSplitMode.Full);
 
     internal bool SameSnapshot(ScriboSession? other) => other != null &&
-        (this with { Boards = other.Boards }) == other && Boards.SequenceEqual(other.Boards);
+        (this with { Boards = other.Boards, Windows = other.Windows }) == other &&
+        Boards.SequenceEqual(other.Boards) && (Windows ?? []).SequenceEqual(other.Windows ?? []);
+
+    internal IEnumerable<CanvasPage> Pages() => Boards.Prepend(Desktop).Concat((Windows ?? []).Select(w => w.Page));
 
     internal ScriboSession WithFormatVersion() => this with
     {
-        Version = Boards.Prepend(Desktop).Any(page => page.View != null || page.Layers != null ||
-            page.Items.Any(item => item is Picture)) ? CurrentVersion : 1
+        Version = Windows != null ? CurrentVersion :
+            Boards.Prepend(Desktop).Any(page => page.View != null || page.Layers != null ||
+                page.Items.Any(item => item is Picture)) ? 2 : 1
     };
 }
 
@@ -27,6 +35,7 @@ internal static class SessionFile
 {
     internal const int MaxBytes = 64 * 1024 * 1024;
     internal const int MaxBoards = 500;
+    internal const int MaxWindows = 64;
     private const int MaxItems = 50_000;
     private const int MaxPoints = 1_000_000;
     internal const int MaxTextLength = 100_000;
@@ -85,8 +94,13 @@ internal static class SessionFile
             !Enum.IsDefined(data.BoardStyle) || data.BoardStyle == BoardMode.Transparent || !Enum.IsDefined(data.Layout))
             throw new InvalidDataException("Invalid board layout or page number.");
 
+        if (data.Windows is { } windows && (data.Version < 3 || windows.Count is < 1 or > MaxWindows ||
+            windows.Any(w => w == null || w.Id == Guid.Empty || string.IsNullOrWhiteSpace(w.Name) ||
+                w.Name.Length > 60 || w.Page?.View is { Zoom: not 1 }) ||
+            windows.Select(w => w.Id).Distinct().Count() != windows.Count))
+            throw new InvalidDataException("Invalid window annotations.");
         int items = 0, points = 0;
-        foreach (var page in data.Boards.Prepend(data.Desktop))
+        foreach (var page in data.Pages())
         {
             if (page == null || page.NextBadge is < 1 or > 1_000_000)
                 throw new InvalidDataException("Invalid page or badge number.");
@@ -132,7 +146,7 @@ internal static class SessionFile
     internal static void CheckPictures(ScriboSession data, IEnumerable<Picture> added)
     {
         long pixels = 0, bytes = 0;
-        foreach (var picture in data.Boards.Prepend(data.Desktop).SelectMany(page => page.Pictures()).Concat(added))
+        foreach (var picture in data.Pages().SelectMany(page => page.Pictures()).Concat(added))
         {
             pixels += ImageData.PixelCount(picture.Png);
             bytes += picture.Png.Length;

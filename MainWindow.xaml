@@ -1843,7 +1843,7 @@
                                 <StackPanel>
                                     <TextBlock x:Name="sessionName" Text="Untitled session" TextTrimming="CharacterEllipsis"
                                                FontSize="14" FontWeight="Bold" Foreground="{DynamicResource PopupTextFg}" Margin="4,1,4,0"/>
-                                    <TextBlock x:Name="sessionStatus" Text="Desktop and 1 board page" FontSize="11"
+                                    <TextBlock x:Name="sessionStatus" Text="Desktop and 1 board page" FontSize="11" TextTrimming="CharacterEllipsis"
                                                Foreground="{DynamicResource PopupTitleFg}" Margin="4,2,4,7"/>
                                     <Button Style="{StaticResource ShapeMenuItemStyle}" Tag="New" Click="SessionAction_Click"
                                             AutomationProperties.Name="New session" ToolTip="Start with a blank desktop and board">

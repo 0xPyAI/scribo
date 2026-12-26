@@ -71,6 +71,14 @@ Click the four blue tiles or press `F7`. Right-click anywhere on the drawing sur
 - **Layers** (`Ctrl+L`) works on desktop ink and each board page. Select a row to edit it. Create, rename, duplicate, lock, hide or reorder layers. Upper rows draw in front. Erase, select, clear and replay operate on the selected layer. Undo also restores removed layers.
 - **Pan board** lets you drag with the left mouse button until you press `Esc` or change tools. With a drawing tool active, middle-drag also pans. Hold `Ctrl` and scroll to zoom around the pointer. **Zoom & fit** can fit all visible objects or reset the view. Each page remembers its position and zoom when saved.
 
+### Link ink to a window
+
+Open **Tools → Window ink** (`Ctrl+W`). Name the sheet, choose **Link next window** and switch to the target app within 20 seconds. Pick a drawing tool and annotate. Use the cursor or hold `F6` to interact with other apps. Scribo brings back each linked window’s ink when it comes forward, and shows normal desktop ink for other windows.
+
+Each sheet has its own layers and history. Ink follows the window’s top-left corner when it moves. It does not track scrolling, changes to the app’s content or individual browser tabs. Use **Show** to view a sheet manually, **Desktop** for shared ink or **Unlink** to keep the drawing without the live connection. Show and Desktop pause automatic switching. Re-enable it in Window ink.
+
+Sessions keep the drawings and your labels. The live links stay in memory and expire when a session closes. After reopening, choose a sheet and **Link again** to reconnect it to an app.
+
 ### Capture and annotate
 
 Open the camera (`C`) and choose an area action. Drag across the frozen screen, press `Enter` for all displays or `Esc` to cancel.
@@ -131,6 +139,7 @@ These are the defaults while the toolbar or drawing surface has focus. Scribo re
 | `Alt+S` or `F8` | Restore Scribo from the tray or taskbar |
 | `F2`, `F7` | Tool wheel, Tools menu |
 | `Ctrl+G`, `Ctrl+L` | Pages, layers |
+| `Ctrl+W` | Link or switch window-specific ink |
 | Middle-drag, `Ctrl` + wheel | Pan, zoom on a board |
 | `Ctrl+0`, `Ctrl+1` | Reset the board view, fit visible content |
 | Hold `F6` | Temporarily click through desktop ink |
@@ -162,7 +171,7 @@ Use the gear to change the toolbar orientation, one-key shortcuts, hold-to-selec
 Settings normally live in `%APPDATA%\Scribo\settings.json`. To use portable settings, put a writable `settings.json` containing `{}` beside the executable before launch.
 
 - Coordinates use WPF logical units. A smaller screen or split view can clip content. The file retains the original positions.
-- Scribo opens version 1 sessions. Layers, embedded images and saved board views use version 2. Limits are 500 board pages, 32 layers per canvas, 50,000 annotations, one million ink points, 100,000 characters per note and 64 MiB per file. PNG drawing export is capped at 64 million pixels.
+- Scribo opens version 1 sessions. Layers, embedded images and saved board views use version 2. Window sheets use version 3. Limits are 500 board pages, 64 window sheets, 32 layers per canvas, 50,000 annotations, one million ink points, 100,000 characters per note and 64 MiB per file. PNG drawing export is capped at 64 million pixels.
 - Each imported image is limited to 20 million pixels, 32,768 pixels per side and 32 MiB before and after PNG conversion. A session can contain up to 64 million image pixels and 50 MiB of Base64 image data, counting duplicates.
 - Boards pan in both directions within 800,000 logical units of the origin, with 12.5% to 800% zoom. Panning alone doesn’t mark a file as changed. Use Save to remember a new view.
 - Scribo uses the Windows desktop for screenshots. Protected windows may appear blank.
@@ -188,6 +197,7 @@ The Release build is in `bin\Release\net9.0-windows\`. To publish a self-contain
 | `CanvasState.cs`, `DrawingDocument.cs`, `CanvasVisuals.cs` | Immutable annotations, per-page history, WPF rendering and PNG export |
 | `SessionFile.cs`, `AtomicFile.cs` | Versioned JSON, validation and file replacement |
 | `SessionLibrary.cs`, `MainWindow.Library.cs` | Recent previews, draft storage and restoration |
+| `WindowInk.cs`, `MainWindow.WindowInk.cs` | Foreground window links and position tracking |
 | `RegionWindow.cs`, `MainWindow.Capture.cs`, `CaptureReview.cs`, `PrivacyEditor.cs` | Selection, import, privacy edits and output |
 | `ImageData.cs`, `TextExtraction.cs` | Embedded images and offline English OCR |
 | `NativeMethods.cs`, `ScreenCaptureHelper.cs`, `TrayHelper.cs` | Win32 integration, screen capture and system tray |

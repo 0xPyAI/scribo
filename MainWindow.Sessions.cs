@@ -61,6 +61,8 @@ public partial class MainWindow
         string pages = count == 1 ? "1 board page" : $"{count} board pages";
         string status = changed ? "Unsaved changes" : _sessionPath == null ? "Desktop" : "Saved";
         if (_draftError != null) status = "Recovery unavailable";
+        if (_overlayWindow.CurrentBoardMode == OverlayWindow.BoardMode.Transparent && _overlayWindow.SheetName is string sheet)
+            pages = sheet;
         Title = $"{(changed ? "*" : "")}{name} — Scribo";
         sessionName.Text = name;
         sessionName.ToolTip = _sessionPath;
@@ -122,7 +124,7 @@ public partial class MainWindow
             {
                 if (!IsVisible || WindowState == WindowState.Minimized) RestoreWindow();
                 var choice = MessageBox.Show(this,
-                    $"Save changes to {sessionName.Text}?\n\nThis includes desktop annotations and all board pages.",
+                    $"Save changes to {sessionName.Text}?\n\nThis includes desktop ink, window sheets and all board pages.",
                     "Scribo", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
                 if (choice == MessageBoxResult.Cancel) return;
                 if (choice == MessageBoxResult.Yes && !await SaveSessionAsync(saveAs: false)) return;
@@ -139,6 +141,7 @@ public partial class MainWindow
             // Read and validate the entire replacement before changing any live canvases.
             var session = path == null ? ScriboSession.Empty : await WithBusyUi(() => SessionFile.Read(path));
             _overlayWindow.LoadSession(session, recovered: recovery != null);
+            ResetWindowLinks();
             _sessionPath = recovery == null ? path : null;
             eyeIcon.Opacity = 1;
             SwitchToCursorMode();
