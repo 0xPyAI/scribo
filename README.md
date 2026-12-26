@@ -1,12 +1,14 @@
 # Scribo ✍️
 
 [![.NET](https://img.shields.io/badge/.NET-9.0--windows-512BD4?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com/)
-[![Download Release](https://img.shields.io/github/v/release/0xPyAI/scribo?label=Download%20.EXE&style=flat-square&color=2ea44f&logo=windows)](https://github.com/0xPyAI/scribo/releases/latest)
+[![Download the latest Scribo.exe for Windows x64](https://img.shields.io/github/v/release/0xPyAI/scribo?label=Download%20.EXE&style=flat-square&color=2ea44f&logo=windows)](https://github.com/0xPyAI/scribo/releases/latest/download/Scribo.exe)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D4?style=flat-square&logo=windows)](https://microsoft.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-WPF%20%2F%20Win32-blue?style=flat-square)](#architecture)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](#license)
 
 **Scribo** lets you draw over Windows apps and teach on a multi-page whiteboard. Capture an area, hide sensitive details, extract text offline, record a walkthrough or turn clicks into a step-by-step guide. Reopen your drawings later with their layers and images intact.
+
+**[Download Scribo.exe for Windows x64](https://github.com/0xPyAI/scribo/releases/download/v1.1.0/Scribo.exe)** · [ZIP with examples](https://github.com/0xPyAI/scribo/releases/download/v1.1.0/Scribo-v1.1.0-win-x64.zip) · [v1.1.0 release notes](https://github.com/0xPyAI/scribo/releases/tag/v1.1.0)
 
 [![Scribo showing the editable quick-start board and the open session menu](assets/session-preview.png)](assets/session-preview.png)
 
@@ -14,7 +16,7 @@
 
 ## Get started
 
-**To use the current tools, run this source checkout** on Windows 10 or 11 with the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). From the project directory, run `dotnet run --project Scribo.csproj -c Release` or double-click `run.bat`. In a source checkout with an SDK, the launcher builds Release first, even if an older executable is present. In an extracted release package it starts the bundled executable.
+On **Windows 10 or 11 (x64)**, download and double-click `Scribo.exe`. It includes the .NET Desktop Runtime and the English OCR model. No installer or SDK is needed. For the sample boards and tutorial, download the ZIP above, extract it, then open `Scribo.exe` from that folder.
 
 1. Pick **Pen** (`P`) and draw. Press `Esc` to interact with the app underneath.
 2. Press `B` to switch between desktop ink and the board. Right-click the board button for paper styles and split layouts.
@@ -22,9 +24,11 @@
 4. Press `S` to move an object. Press `T` and double-click a label to edit it. Use `Ctrl+Shift+S` to save your own copy.
 5. Press `F7` for Tools or `C` for the capture menu. Try `Ctrl+Shift+B` to capture an area on a new board.
 
-### Published downloads
+### Download details
 
-The [v1.0.0 full Windows x64 package](https://github.com/0xPyAI/scribo/releases/download/v1.0.0/Scribo-v1.0.0-win-x64-Full-Package.zip) includes its runtime. The [v1.0.0 standalone executable](https://github.com/0xPyAI/scribo/releases/download/v1.0.0/Scribo.exe) requires the [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0). These downloads predate editable sessions and canvas-only PNG export. See [GitHub Releases](https://github.com/0xPyAI/scribo/releases) for published builds.
+- The v1.1.0 executable is unsigned. To check a download, run `Get-FileHash .\Scribo.exe -Algorithm SHA256` in PowerShell and compare the hash with [SHA256SUMS.txt](https://github.com/0xPyAI/scribo/releases/download/v1.1.0/SHA256SUMS.txt). The ZIP contains the same EXE.
+- [Video recording](#record-a-video) requires FFmpeg. If offline text extraction reports a missing runtime, install the [Microsoft Visual C++ v14 Redistributable for x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+- To upgrade, save your work and exit Scribo before replacing the EXE. Keep any portable `settings.json` and `ScriboData` folder beside it.
 
 ## Screenshots
 
@@ -216,14 +220,15 @@ Settings normally live in `%APPDATA%\Scribo\settings.json`. To use portable sett
 
 ## Build and test
 
-Run these commands on Windows with the .NET 9 SDK.
+For development, install the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) on Windows. Double-click `run.bat` in the source checkout to build and run Scribo, or use PowerShell.
 
 ```powershell
 dotnet build Scribo.csproj -c Release
 dotnet test tests/Scribo.Tests.csproj -c Release
+dotnet publish Scribo.csproj -c Release -r win-x64 --self-contained true
 ```
 
-The Release build is in `bin\Release\net9.0-windows\`. To publish a self-contained Windows x64 build, run `dotnet publish Scribo.csproj -c Release -r win-x64 --self-contained true`. The output goes to `bin\Release\net9.0-windows\win-x64\publish\`.
+The build goes to `bin\Release\net9.0-windows\`. The publish command creates a compressed, self-contained `bin\Release\net9.0-windows\win-x64\publish\Scribo.exe`.
 
 ## Architecture
 

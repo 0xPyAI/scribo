@@ -18,13 +18,12 @@
     <Description>High-performance screen drawing, presentation, and whiteboard tool for Windows</Description>
     <Company>Scribo</Company>
     <Copyright>Copyright © 2026</Copyright>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.1.0</Version>
 
     <!-- Release Optimizations -->
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
@@ -33,6 +32,7 @@
     <InternalsVisibleTo Include="Scribo.Tests" />
     <Resource Include="icon\*.png" />
     <Resource Include="app.ico" />
+    <EmbeddedResource Include="LICENSE" LogicalName="licenses.scribo.txt" />
   </ItemGroup>
 
   <!-- Use the native C API so the language model stays in memory, including in single-file builds. -->
