@@ -10,8 +10,10 @@
         WindowStartupLocation="Manual">
     <Grid x:Name="overlayGrid">
         <!-- Keep ink and previews in the same local coordinates on either side of a split. -->
-        <Grid x:Name="drawingSurface" ClipToBounds="True">
+        <Grid x:Name="drawingSurface" ClipToBounds="True" Background="Transparent">
+          <Grid x:Name="world">
             <Border x:Name="boardBackdrop" Background="Transparent" BorderBrush="#0F172A" IsHitTestVisible="False"/>
+            <Grid x:Name="lowerLayers" IsHitTestVisible="False"/>
             <InkCanvas x:Name="inkCanvas"
                        Background="#01FFFFFF"
                        PreviewMouseLeftButtonDown="InkCanvas_PreviewMouseDown"
@@ -19,9 +21,15 @@
                        PreviewMouseLeftButtonUp="InkCanvas_PreviewMouseUp"/>
             <InkCanvas x:Name="replayCanvas" Background="Transparent" IsHitTestVisible="False"
                        EditingMode="None" Visibility="Collapsed"/>
+            <Grid x:Name="upperLayers" IsHitTestVisible="False"/>
             <InkPresenter x:Name="laserLayer" IsHitTestVisible="False"/>
             <Canvas x:Name="shapePreviewCanvas" IsHitTestVisible="False" Background="Transparent"/>
+          </Grid>
         </Grid>
+        <Border x:Name="viewHud" Visibility="Collapsed" IsHitTestVisible="False" Background="#E90F172A"
+                CornerRadius="10" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,100,0,0" Padding="14,7">
+            <TextBlock x:Name="viewLabel" Foreground="White" FontSize="13" FontWeight="SemiBold"/>
+        </Border>
 
         <!-- Presentation Spotlight Layer -->
         <Canvas x:Name="spotlightCanvas" Visibility="Collapsed" IsHitTestVisible="False">

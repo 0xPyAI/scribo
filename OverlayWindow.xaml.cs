@@ -43,7 +43,9 @@ public partial class OverlayWindow : Window
     private double _currentSize = 5.0;
 
     private DrawingDocument _document = new(ScriboSession.Empty);
-    private CanvasPage Page => _document.Active.Current;
+    private PageHistory History => _document.Active;
+    private CanvasPage Page => History.Current.Contents(History.LayerIndex);
+    internal BoardView View => History.View;
     internal bool HasUnsavedChanges => _document.HasChanges;
     public bool CanUndo => _document.Active.CanUndo;
     public bool CanRedo => _document.Active.CanRedo;
@@ -160,6 +162,7 @@ public partial class OverlayWindow : Window
     public OverlayWindow()
     {
         InitializeComponent();
+        InitializeNavigation();
 
         Loaded += (s, e) =>
         {
@@ -197,6 +200,8 @@ public partial class OverlayWindow : Window
         {
             if (!IsVisible)
             {
+                _viewTimer.Stop();
+                viewHud.Visibility = Visibility.Collapsed;
                 StopReplay();
                 _cursorTrackingTimer?.Stop();
                 _cursorTrackingTimer = null;
@@ -286,6 +291,7 @@ public partial class OverlayWindow : Window
 
     public void SetInteractive(bool interactive)
     {
+        _interactive = interactive;
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
 
@@ -298,7 +304,7 @@ public partial class OverlayWindow : Window
             NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0,
                 NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_FRAMECHANGED);
 
-            inkCanvas.IsHitTestVisible = true;
+            inkCanvas.IsHitTestVisible = CanEditLayer;
             inkCanvas.Background = new SolidColorBrush(Color.FromArgb(1, 255, 255, 255));
         }
         else
@@ -399,6 +405,7 @@ public partial class OverlayWindow : Window
 
     public void SetBoardMode(BoardMode mode)
     {
+        SetPanMode(false);
         CommitActiveText();
         var previous = _document.Active;
         _document.SetMode(mode);
@@ -439,7 +446,7 @@ public partial class OverlayWindow : Window
         drawingSurface.HorizontalAlignment = !split ? HorizontalAlignment.Stretch :
             left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         drawingSurface.Width = split ? ActualWidth / 2 : double.NaN;
-        boardBackdrop.Background = BoardBrush(CurrentBoardMode);
+        UpdateView();
         boardBackdrop.BorderThickness = !split ? new Thickness(0) :
             left ? new Thickness(0, 0, 2, 0) : new Thickness(2, 0, 0, 0);
         ApplyWindowRegion();
@@ -519,6 +526,7 @@ public partial class OverlayWindow : Window
 
     internal void ShowInlineTextInput(Point pt, Border? original = null)
     {
+        if (!CanEditLayer) return;
         CommitActiveText();
 
         var existing = original?.Child as TextBlock;
@@ -624,15 +632,17 @@ public partial class OverlayWindow : Window
 
     internal void PlaceBadge(Point position)
     {
-        var badge = new StepBadge(new ItemBounds(position.X - 14, position.Y - 14, 28, 28),
+        if (!CanEditLayer) return;
+        var badge = new StepBadge(View.ToWorld(new ItemBounds(position.X - 14, position.Y - 14, 28, 28)),
             CanvasVisuals.Pack(_currentColor), Page.NextBadge);
-        inkCanvas.Children.Add(CanvasVisuals.CreateItem(badge));
+        inkCanvas.Children.Add(CanvasVisuals.CreateItem(badge, View));
         Record(Page with { Items = Page.Items.Add(badge), NextBadge = Page.NextBadge + 1 });
     }
     #endregion
 
     public void SetTool(ToolType tool)
     {
+        SetPanMode(false);
         StopReplay();
         FinishErase();
         CommitActiveText();
@@ -920,9 +930,9 @@ public partial class OverlayWindow : Window
         if (IsShapeFilled && _currentTool is ToolType.Rectangle or ToolType.Circle)
         {
             var bounds = new ItemBounds(rect.X, rect.Y, rect.Width, rect.Height);
-            var shape = new FilledShape(bounds, CanvasVisuals.Pack(_currentColor),
+            var shape = new FilledShape(View.ToWorld(bounds), CanvasVisuals.Pack(_currentColor),
                 _currentTool == ToolType.Circle, _currentSize);
-            inkCanvas.Children.Add(CanvasVisuals.CreateItem(shape));
+            inkCanvas.Children.Add(CanvasVisuals.CreateItem(shape, View));
             Record(Page with { Items = Page.Items.Add(shape) });
         }
         else
@@ -1196,22 +1206,23 @@ public partial class OverlayWindow : Window
     private void Record(CanvasPage page)
     {
         StopReplay();
-        if (page == Page) return;
-        _document.Active.Record(page);
+        if (page == Page || !CanEditLayer) return;
+        History.Record(History.Current.ReplaceContents(History.LayerIndex, page));
         DocumentChanged?.Invoke();
     }
 
     private void RecordStroke(Stroke stroke) =>
-        Record(Page with { Strokes = Page.Strokes.Add(CanvasVisuals.ReadStroke(stroke)) });
+        Record(Page with { Strokes = Page.Strokes.Add(CanvasVisuals.ReadStroke(stroke, View)) });
 
-    private void RecordCanvas() => Record(CanvasVisuals.ReadPage(inkCanvas, Page));
+    private void RecordCanvas() => Record(CanvasVisuals.ReadPage(inkCanvas, Page, View));
 
     private void DisplayPage()
     {
+        CancelPan();
         StopReplay();
         CancelShape();
         laserLayer.Strokes.Clear();
-        CanvasVisuals.Display(inkCanvas, Page);
+        RenderLayers();
     }
 
     public void Undo() => NavigateHistory(redo: false);
@@ -1231,9 +1242,9 @@ public partial class OverlayWindow : Window
         CommitActiveText();
         CancelShape();
         laserLayer.Strokes.Clear();
-        if (Page.IsEmpty && Page.NextBadge == 1) return;
+        if (!CanEditLayer || (Page.IsEmpty && Page.NextBadge == 1)) return;
         CanvasVisuals.Display(inkCanvas, CanvasPage.Empty);
-        Record(CanvasPage.Empty);
+        Record(History.Current.Layers?.Count > 1 ? CanvasPage.Empty with { NextBadge = Page.NextBadge } : CanvasPage.Empty);
     }
 
     internal ScriboSession CaptureSession()
@@ -1246,7 +1257,7 @@ public partial class OverlayWindow : Window
     {
         CommitActiveText();
         UpdateLayout();
-        return CanvasVisuals.Render(Page, BoardBrush(CurrentBoardMode),
+        return CanvasVisuals.Render(History.Snapshot(), BoardBrush(CurrentBoardMode),
             drawingSurface.RenderSize, VisualTreeHelper.GetDpi(this));
     }
 
@@ -1258,14 +1269,16 @@ public partial class OverlayWindow : Window
 
     internal void LoadSession(ScriboSession session)
     {
+        SetPanMode(false);
         StopReplay();
         var next = new DrawingDocument(session);
         CommitActiveText();
         CancelShape();
-        CanvasVisuals.Display(inkCanvas, next.Active.Current);
+        var prepared = PrepareLayers(next.Active);
         _document = next;
         laserLayer.Strokes.Clear();
-        inkCanvas.Visibility = Visibility.Visible;
+        _inkVisible = true;
+        RenderLayers(prepared);
         ApplyBoardMode();
         ApplySmartPenColor(CurrentBoardMode);
         DocumentChanged?.Invoke();
@@ -1277,9 +1290,9 @@ public partial class OverlayWindow : Window
         CommitActiveText();
         CancelShape();
         laserLayer.Strokes.Clear();
-        bool visible = inkCanvas.Visibility != Visibility.Visible;
-        inkCanvas.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
-        return visible;
+        _inkVisible = !_inkVisible;
+        ApplyLayerVisibility();
+        return _inkVisible;
     }
     #endregion
 }

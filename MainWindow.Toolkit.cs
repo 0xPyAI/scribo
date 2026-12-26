@@ -20,6 +20,9 @@ public partial class MainWindow
     {
         var overlay = _overlayWindow!;
         overlay.ConfigureTools(_settings);
+        txtBoardPage.Cursor = Cursors.Hand;
+        txtBoardPage.ToolTip = "Manage pages (Ctrl+G)";
+        txtBoardPage.MouseLeftButtonUp += (_, _) => RunTool(PageManager);
         overlay.PreviewMouseRightButtonUp += (_, e) =>
         {
             if (overlay.IsEditingText || _fileBusy || _toolBusy) return;
@@ -61,6 +64,16 @@ public partial class MainWindow
     private bool HandleToolShortcut(Key key, ModifierKeys modifiers, bool repeat)
     {
         if (_toolBusy || _ghost) return true;
+        if (modifiers == ModifierKeys.Control)
+        {
+            switch (key)
+            {
+                case Key.L: if (!repeat) RunTool(LayerManager); return true;
+                case Key.G: if (!repeat) RunTool(PageManager); return true;
+                case Key.D0 or Key.NumPad0: _overlayWindow!.SetView(BoardView.Home); return true;
+                case Key.D1 or Key.NumPad1: _overlayWindow!.FitBoard(); return true;
+            }
+        }
         if (modifiers != ModifierKeys.None) return false;
         switch (key)
         {
@@ -79,6 +92,9 @@ public partial class MainWindow
                 return true;
             case Key.F7:
                 if (!repeat) ShowTools();
+                return true;
+            case Key.Escape when _overlayWindow?.PanMode == true:
+                _overlayWindow.SetPanMode(false);
                 return true;
             case Key.Escape when _overlayWindow?.IsReplaying == true:
                 _overlayWindow.StopReplay();
@@ -205,6 +221,11 @@ public partial class MainWindow
             new Tile("Smart shapes", "\uE7C1", () => { _settings.RecognizeShapes = !_settings.RecognizeShapes; CommitOptions(); },
                 "Toggle freehand shape recognition for the pen", _settings.RecognizeShapes),
             new Tile("Eraser options", "\uE75C", () => RunTool(EraserOptions), "Choose partial or whole-stroke erasing", _settings.PartialEraser));
+        Section("ORGANIZE",
+            new Tile("Pages", "\uE8FD", () => RunTool(PageManager), "Browse, duplicate and move pages · Ctrl+G"),
+            new Tile("Layers", "\uE81E", () => RunTool(LayerManager), "Switch, hide or lock layers · Ctrl+L"),
+            new Tile("Pan board", "\uE7C2", PanBoard, "Pan the board by dragging", _overlayWindow.PanMode),
+            new Tile("Zoom & fit", "\uE8A3", () => RunTool(BoardZoom), "Zoom the board or fit all content"));
         Section("PRESENT",
             new Tile("Magnifier", "\uE71E", () => RunTool(MagnifierOptions), "Lens size and magnification", _overlayWindow.IsMagnifierActive),
             new Tile("Timer & breaks", "\uE916", () => RunTool(TimerOptions), Active: _clock.Active),

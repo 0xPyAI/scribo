@@ -9,9 +9,14 @@ namespace Scribo;
 internal sealed record ScriboSession(int Version, CanvasPage Desktop, ImmutableArray<CanvasPage> Boards,
     int PageIndex, bool BoardActive, BoardMode BoardStyle, BoardSplitMode Layout)
 {
-    public const int CurrentVersion = 1;
-    public static ScriboSession Empty { get; } = new(CurrentVersion, CanvasPage.Empty, [CanvasPage.Empty],
+    public const int CurrentVersion = 2;
+    public static ScriboSession Empty { get; } = new(1, CanvasPage.Empty, [CanvasPage.Empty],
         0, false, BoardMode.Whiteboard, BoardSplitMode.Full);
+
+    internal ScriboSession WithFormatVersion() => this with
+    {
+        Version = Boards.Prepend(Desktop).Any(page => page.View != null || page.Layers != null) ? CurrentVersion : 1
+    };
 }
 
 internal static class SessionFile
@@ -69,7 +74,7 @@ internal static class SessionFile
 
     private static void Validate(ScriboSession data)
     {
-        if (data.Version != ScriboSession.CurrentVersion)
+        if (data.Version is < 1 or > ScriboSession.CurrentVersion)
             throw new InvalidDataException($"Unsupported Scribo session version {data.Version}.");
         if (data.Boards.IsDefaultOrEmpty || data.Boards.Length > MaxBoards ||
             data.PageIndex < 0 || data.PageIndex >= data.Boards.Length ||
@@ -81,29 +86,40 @@ internal static class SessionFile
         {
             if (page == null || page.NextBadge is < 1 or > 1_000_000)
                 throw new InvalidDataException("Invalid page or badge number.");
-            items += page.Strokes.Count + page.Items.Count;
-            if (items > MaxItems)
-                throw new InvalidDataException("A session can contain up to 50,000 annotations.");
+            if (page.View is BoardView view && (!view.IsValid || ReferenceEquals(page, data.Desktop)) ||
+                page.Layers != null && (page.Layers.Count is < 1 or > CanvasPage.MaxLayers ||
+                    page.Strokes.Count != 0 || page.Items.Count != 0) ||
+                data.Version == 1 && (page.View != null || page.Layers != null))
+                throw new InvalidDataException("Invalid page view or layer stack.");
 
-            foreach (var stroke in page.Strokes)
+            foreach (var layer in page.AllLayers)
             {
-                if (stroke == null || stroke.Points.IsDefaultOrEmpty ||
-                    stroke.Width is not (>= 0.01 and <= 1000) || stroke.Height is not (>= 0.01 and <= 1000))
-                    throw new InvalidDataException("Invalid ink stroke.");
-                points += stroke.Points.Length;
-                if (points > MaxPoints)
-                    throw new InvalidDataException("A session can contain up to one million ink points.");
-                foreach (var p in stroke.Points)
+                if (layer == null || string.IsNullOrWhiteSpace(layer.Name) || layer.Name.Length > 60)
+                    throw new InvalidDataException("Invalid drawing layer.");
+                items += layer.Strokes.Count + layer.Items.Count;
+                if (items > MaxItems)
+                    throw new InvalidDataException("A session can contain up to 50,000 annotations.");
+
+                foreach (var stroke in layer.Strokes)
                 {
-                    if (!Coordinate(p.X) || !Coordinate(p.Y) || p.Pressure is not (>= 0 and <= 1))
-                        throw new InvalidDataException("Invalid ink point.");
+                    if (stroke == null || stroke.Points.IsDefaultOrEmpty ||
+                        stroke.Width is not (>= 0.01 and <= 1000) || stroke.Height is not (>= 0.01 and <= 1000))
+                        throw new InvalidDataException("Invalid ink stroke.");
+                    points += stroke.Points.Length;
+                    if (points > MaxPoints)
+                        throw new InvalidDataException("A session can contain up to one million ink points.");
+                    foreach (var p in stroke.Points)
+                    {
+                        if (!Coordinate(p.X) || !Coordinate(p.Y) || p.Pressure is not (>= 0 and <= 1))
+                            throw new InvalidDataException("Invalid ink point.");
+                    }
                 }
-            }
 
-            foreach (var item in page.Items)
-            {
-                if (item == null || !ValidItem(item))
-                    throw new InvalidDataException("Invalid text, badge, or filled shape.");
+                foreach (var item in layer.Items)
+                {
+                    if (item == null || !ValidItem(item))
+                        throw new InvalidDataException("Invalid text, badge, or filled shape.");
+                }
             }
         }
     }

@@ -66,7 +66,7 @@ public partial class OverlayWindow
         if (Page.Strokes.Count == 0 || inkCanvas.Visibility != Visibility.Visible) return false;
         var strokes = Page.Strokes;
         CanvasVisuals.Deselect(inkCanvas);
-        CanvasVisuals.Display(replayCanvas, Page with { Strokes = [] });
+        CanvasVisuals.Display(replayCanvas, Page with { Strokes = [] }, View);
         replayCanvas.Visibility = Visibility.Visible;
         inkCanvas.Opacity = 0;
         laserLayer.Strokes.Clear();
@@ -89,7 +89,7 @@ public partial class OverlayWindow
             if (current == null)
             {
                 var first = stroke.Points[0];
-                current = new Stroke(new StylusPointCollection { new StylusPoint(first.X, first.Y, first.Pressure) },
+                current = new Stroke(new StylusPointCollection { new StylusPoint(first.X - View.X, first.Y - View.Y, first.Pressure) },
                     CanvasVisuals.Attributes(stroke));
                 replayCanvas.Strokes.Add(current);
                 point = 1;
@@ -98,7 +98,7 @@ public partial class OverlayWindow
             while (point < target)
             {
                 var p = stroke.Points[point++];
-                current.StylusPoints.Add(new StylusPoint(p.X, p.Y, p.Pressure));
+                current.StylusPoints.Add(new StylusPoint(p.X - View.X, p.Y - View.Y, p.Pressure));
             }
             if (elapsed >= duration + 100)
             {

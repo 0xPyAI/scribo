@@ -65,6 +65,12 @@ Click the four blue tiles or press `F7`. Right-click anywhere on the drawing sur
 - **Timer & breaks** counts down a talk and optionally starts a break. Reopen the controls to pause, resume, restart or dismiss the timer.
 - **Quick save** writes a timestamped PNG of all displays and visible marks. Pick a folder on first use. Change it in Tools or the camera menu.
 
+### Organize a board
+
+- **Pages** (`Ctrl+G`) shows thumbnails in groups of six. Select a page, jump to a number, insert a blank page, duplicate the current one, or move it earlier or later. A duplicate starts with fresh history. Deleting a page also deletes its history and requires confirmation.
+- **Layers** (`Ctrl+L`) works on desktop ink and each board page. Select a row to edit it. Create, rename, duplicate, lock, hide or reorder layers. Upper rows draw in front. Erase, select, clear and replay operate on the selected layer. Undo also restores removed layers.
+- **Pan board** lets you drag with the left mouse button until you press `Esc` or change tools. With a drawing tool active, middle-drag also pans. Hold `Ctrl` and scroll to zoom around the pointer. **Zoom & fit** can fit all visible objects or reset the view. Each page remembers its position and zoom when saved.
+
 ## Save and share
 
 | What you want | Where to find it | What the file contains |
@@ -73,7 +79,7 @@ Click the four blue tiles or press `F7`. Right-click anywhere on the drawing sur
 | Share just the drawing | Folder → **Export drawing** (`Ctrl+E`) | A PNG of the active canvas at display resolution. Desktop ink has a transparent background. Boards include their paper. Split mode exports the board half. |
 | Include visible apps | Camera (`C`) → **Copy to Clipboard** or **Save to PC** | A screenshot of all displays with visible annotations and effects. Save as PNG or JPEG, or paste the clipboard image into another app. |
 
-**Before sharing**, check which output you chose. Session files are readable JSON and can contain notes on other pages, even when drawings are hidden. Drawing export includes the page’s annotations regardless of the eye toggle. Neither option captures desktop pixels, the toolbar, selection handles or vanishing laser trails. A screenshot can include private information on any display.
+**Before sharing**, check which output you chose. Session files are readable JSON and can contain notes on other pages and hidden layers. Drawing export uses the current view and visible layers regardless of the eye toggle. Neither option captures desktop pixels, the toolbar, selection handles or vanishing laser trails. A screenshot can include private information on any display.
 
 A purple dot on the folder marks unsaved changes. Scribo prompts before closing, creating a new session or opening another one when there are unsaved edits. Cancel keeps your current work. Saves write a temporary file beside the destination before replacing it. Save explicitly during long sessions. There is no crash recovery or automatic cloud backup.
 
@@ -98,6 +104,9 @@ These are the defaults while the toolbar or drawing surface has focus. Scribo re
 | --- | --- |
 | `Alt+S` or `F8` | Restore Scribo from the tray or taskbar |
 | `F2`, `F7` | Tool wheel, Tools menu |
+| `Ctrl+G`, `Ctrl+L` | Pages, layers |
+| Middle-drag, `Ctrl` + wheel | Pan, zoom on a board |
+| `Ctrl+0`, `Ctrl+1` | Reset the board view, fit visible content |
 | Hold `F6` | Temporarily click through desktop ink |
 | `Ctrl+Shift+C` | Quick save a screenshot of all displays |
 | `Ctrl+N`, `Ctrl+O` | New session, open session |
@@ -123,7 +132,8 @@ Use the gear to change the toolbar orientation, one-key shortcuts, hold-to-selec
 Settings normally live in `%APPDATA%\Scribo\settings.json`. To use portable settings, put a writable `settings.json` containing `{}` beside the executable before launch.
 
 - Coordinates use WPF logical units. A smaller screen or split view can clip content. The file retains the original positions.
-- Version 1 session files support up to 500 board pages, 50,000 annotations, one million ink points, 100,000 characters per note and 64 MiB per file. PNG drawing export is capped at 64 million pixels.
+- Scribo opens version 1 sessions. Layers and saved board views use version 2. Limits are 500 board pages, 32 layers per canvas, 50,000 annotations, one million ink points, 100,000 characters per note and 64 MiB per file. PNG drawing export is capped at 64 million pixels.
+- Boards pan in both directions within 800,000 logical units of the origin, with 12.5% to 800% zoom. Panning alone doesn’t mark a file as changed. Use Save to remember a new view.
 - Scribo uses the Windows desktop for screenshots. Protected windows may appear blank.
 
 ## Build and test

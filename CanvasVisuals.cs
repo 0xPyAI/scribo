@@ -36,12 +36,12 @@ internal static class CanvasVisuals
         Recorded.Remove(stroke);
     }
 
-    public static InkStroke ReadStroke(Stroke stroke)
+    public static InkStroke ReadStroke(Stroke stroke, BoardView view = default)
     {
         if (Recorded.TryGetValue(stroke, out var cached)) return cached;
         var attributes = stroke.DrawingAttributes;
         var data = new InkStroke(
-            [.. stroke.StylusPoints.Select(p => new InkPoint(p.X, p.Y, p.PressureFactor))],
+            [.. stroke.StylusPoints.Select(p => new InkPoint(p.X + view.X, p.Y + view.Y, p.PressureFactor))],
             Pack(attributes.Color), attributes.Width, attributes.Height, attributes.IsHighlighter,
             attributes.FitToCurve, attributes.IgnorePressure, attributes.StylusTip == StylusTip.Rectangle);
         Track(stroke, data);
@@ -59,12 +59,12 @@ internal static class CanvasVisuals
         StylusTip = data.RectangularTip ? StylusTip.Rectangle : StylusTip.Ellipse
     };
 
-    private static Stroke CreateStroke(InkStroke data)
+    private static Stroke CreateStroke(InkStroke data, BoardView view)
     {
         var attributes = Attributes(data);
         var points = new StylusPointCollection(data.Points.Length);
         foreach (var p in data.Points)
-            points.Add(new StylusPoint(p.X, p.Y, p.Pressure));
+            points.Add(new StylusPoint(p.X - view.X, p.Y - view.Y, p.Pressure));
         var stroke = new Stroke(points, attributes);
         Track(stroke, data);
         return stroke;
@@ -75,9 +75,9 @@ internal static class CanvasVisuals
         double.IsNaN(element.Width) ? null : element.Width,
         double.IsNaN(element.Height) ? null : element.Height);
 
-    public static CanvasItem ReadItem(FrameworkElement element)
+    public static CanvasItem ReadItem(FrameworkElement element, BoardView view = default)
     {
-        var bounds = Bounds(element);
+        var bounds = view.ToWorld(Bounds(element));
         return element switch
         {
             Border { Tag: int number } badge => new StepBadge(bounds, Pack(badge.Background), number),
@@ -90,7 +90,7 @@ internal static class CanvasVisuals
         };
     }
 
-    public static FrameworkElement CreateItem(CanvasItem item)
+    public static FrameworkElement CreateItem(CanvasItem item, BoardView view = default)
     {
         var color = Unpack(item.Color);
         FrameworkElement element = item switch
@@ -131,8 +131,8 @@ internal static class CanvasVisuals
             _ => throw new InvalidOperationException("Unsupported annotation.")
         };
 
-        InkCanvas.SetLeft(element, item.Bounds.Left);
-        InkCanvas.SetTop(element, item.Bounds.Top);
+        InkCanvas.SetLeft(element, item.Bounds.Left - view.X);
+        InkCanvas.SetTop(element, item.Bounds.Top - view.Y);
         element.Width = item.Bounds.Width ?? double.NaN;
         element.Height = item.Bounds.Height ?? double.NaN;
         return element;
@@ -155,11 +155,11 @@ internal static class CanvasVisuals
     internal static Brush BadgeForeground(Color color) =>
         0.2126 * color.ScR + 0.7152 * color.ScG + 0.0722 * color.ScB > 0.18 ? Brushes.Black : Brushes.White;
 
-    public static CanvasPage ReadPage(InkCanvas canvas, CanvasPage previous)
+    public static CanvasPage ReadPage(InkCanvas canvas, CanvasPage previous, BoardView view = default)
     {
-        var strokes = canvas.Strokes.Select(ReadStroke).ToImmutableList();
+        var strokes = canvas.Strokes.Select(s => ReadStroke(s, view)).ToImmutableList();
         var items = canvas.Children.OfType<FrameworkElement>().Where(c => c is not TextBox)
-            .Select(ReadItem).ToImmutableList();
+            .Select(element => ReadItem(element, view)).ToImmutableList();
         return previous with
         {
             Strokes = previous.Strokes.SequenceEqual(strokes) ? previous.Strokes : strokes,
@@ -174,14 +174,21 @@ internal static class CanvasVisuals
             canvas.Select(new StrokeCollection());
     }
 
-    public static void Display(InkCanvas canvas, CanvasPage page)
+    internal sealed record Prepared(StrokeCollection Ink, List<FrameworkElement> Items);
+
+    public static Prepared Prepare(CanvasPage page, BoardView view) =>
+        new(new StrokeCollection(page.Strokes.Select(s => CreateStroke(s, view))),
+            page.Items.Select(item => CreateItem(item, view)).ToList());
+
+    public static void Display(InkCanvas canvas, CanvasPage page, BoardView view = default) =>
+        Apply(canvas, Prepare(page, view));
+
+    public static void Apply(InkCanvas canvas, Prepared prepared)
     {
-        var strokes = new StrokeCollection(page.Strokes.Select(CreateStroke));
-        var items = page.Items.Select(CreateItem).ToList();
         Deselect(canvas);
-        canvas.Strokes = strokes;
+        canvas.Strokes = prepared.Ink;
         canvas.Children.Clear();
-        foreach (var item in items)
+        foreach (var item in prepared.Items)
             canvas.Children.Add(item);
     }
 
@@ -193,14 +200,30 @@ internal static class CanvasVisuals
             throw new InvalidOperationException("The canvas is empty or too large to export.");
 
         // An independent canvas excludes the desktop, toolbar, selection handles and effects.
-        var canvas = new InkCanvas { Background = background, EditingMode = InkCanvasEditingMode.None };
-        Display(canvas, page);
-        canvas.Measure(size);
-        canvas.Arrange(new Rect(size));
-        canvas.UpdateLayout();
+        var view = page.View ?? BoardView.Home;
+        var surface = new Grid { ClipToBounds = true };
+        var world = new Grid { Background = view.Paper(background), LayoutTransform = new ScaleTransform(view.Zoom, view.Zoom) };
+        surface.Children.Add(world);
+        foreach (var layer in page.AllLayers.Where(layer => layer.Visible))
+            world.Children.Add(StaticLayer(layer, view));
+        surface.Measure(size);
+        surface.Arrange(new Rect(size));
+        surface.UpdateLayout();
         var image = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-        image.Render(canvas);
+        image.Render(surface);
         image.Freeze();
         return image;
+    }
+
+    public static InkCanvas StaticLayer(DrawingLayer layer, BoardView view)
+    {
+        var canvas = new InkCanvas
+        {
+            Background = Brushes.Transparent,
+            EditingMode = InkCanvasEditingMode.None,
+            IsHitTestVisible = false
+        };
+        Display(canvas, layer.Contents(1), view);
+        return canvas;
     }
 }

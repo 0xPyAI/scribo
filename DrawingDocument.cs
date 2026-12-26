@@ -20,16 +20,53 @@ internal sealed class DrawingDocument(ScriboSession session)
     {
         get
         {
-            if (_desktop.Current != _saved.Desktop || _boards.Count != _saved.Boards.Length) return true;
+            if (_desktop.DiffersFrom(_saved.Desktop) || _boards.Count != _saved.Boards.Length) return true;
             for (int i = 0; i < _boards.Count; i++)
-                if (_boards[i].Current != _saved.Boards[i]) return true;
+                if (_boards[i].DiffersFrom(_saved.Boards[i])) return true;
             return (BoardStyle != _saved.BoardStyle || Layout != _saved.Layout) &&
                 _boards.Any(board => !board.Current.IsEmpty);
         }
     }
 
-    public ScriboSession Snapshot() => new(ScriboSession.CurrentVersion, _desktop.Current,
-        [.. _boards.Select(page => page.Current)], PageIndex, Mode != BoardMode.Transparent, BoardStyle, Layout);
+    public ScriboSession Snapshot()
+    {
+        var data = new ScriboSession(1, _desktop.Snapshot(), [.. _boards.Select(page => page.Snapshot())],
+            PageIndex, Mode != BoardMode.Transparent, BoardStyle, Layout);
+        return data.WithFormatVersion();
+    }
+
+    public CanvasPage BoardAt(int index) => _boards[index].Snapshot();
+
+    public bool GoTo(int index)
+    {
+        if ((uint)index >= _boards.Count) return false;
+        SetMode(BoardStyle);
+        PageIndex = index;
+        return true;
+    }
+
+    public bool Duplicate(int index)
+    {
+        if ((uint)index >= _boards.Count || _boards.Count >= SessionFile.MaxBoards) return false;
+        _boards.Insert(index + 1, new PageHistory(BoardAt(index)));
+        return GoTo(index + 1);
+    }
+
+    public bool Move(int index, int target)
+    {
+        if ((uint)index >= _boards.Count || (uint)target >= _boards.Count || target == index) return false;
+        var page = _boards[index];
+        _boards.RemoveAt(index);
+        _boards.Insert(target, page);
+        return GoTo(target);
+    }
+
+    public bool Delete(int index)
+    {
+        if (_boards.Count <= 1 || (uint)index >= _boards.Count) return false;
+        _boards.RemoveAt(index);
+        return GoTo(Math.Min(index, _boards.Count - 1));
+    }
 
     public void MarkSaved(ScriboSession saved) => _saved = saved;
 

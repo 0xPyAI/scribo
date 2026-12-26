@@ -59,7 +59,7 @@ internal partial class ToolDialog : Window
         notice.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    public static Button ActionButton(string name, Action act, bool primary = false)
+    public static Button ActionButton(string name, Action? act = null, bool primary = false)
     {
         var button = new Button { Content = name, Margin = new Thickness(0, 3, 6, 3) };
         if (primary)
@@ -67,7 +67,7 @@ internal partial class ToolDialog : Window
             button.Background = Yellow;
             button.BorderBrush = Ink;
         }
-        button.Click += (_, _) => act();
+        if (act != null) button.Click += (_, _) => act();
         return button;
     }
 
