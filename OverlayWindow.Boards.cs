@@ -26,7 +26,7 @@ public partial class OverlayWindow
 
     private void InitializeNavigation()
     {
-        _viewTimer.Tick += (_, _) => { viewHud.Visibility = Visibility.Collapsed; _viewTimer.Stop(); };
+        _viewTimer.Tick += (_, _) => DismissHint();
         drawingSurface.PreviewMouseWheel += (_, e) =>
         {
             if (CurrentBoardMode == BoardMode.Transparent || Keyboard.Modifiers != ModifierKeys.Control) return;
@@ -73,6 +73,13 @@ public partial class OverlayWindow
         {
             if (_panStart != null && !drawingSurface.IsMouseCaptured) CancelPan();
         };
+    }
+
+    internal void DismissHint()
+    {
+        _viewTimer.Stop();
+        viewHud.Visibility = Visibility.Collapsed;
+        viewLabel.Text = "";
     }
 
     internal void ShowViewHint(string text)
@@ -292,8 +299,15 @@ public partial class OverlayWindow
 
     internal BitmapSource RecentThumbnail(ScriboSession session)
     {
-        bool board = session.BoardActive || session.Desktop.IsEmpty;
-        var page = board ? session.Boards[session.PageIndex] : session.Desktop;
+        var window = session.Windows?.FirstOrDefault(w => w.Id == WindowId);
+        var page = window?.Page ?? session.Desktop;
+        bool board = session.BoardActive || page.IsEmpty;
+        if (board) page = session.Boards[session.PageIndex];
+        if (page.IsEmpty && session.Windows?.FirstOrDefault(w => !w.Page.IsEmpty) is { } first)
+        {
+            board = false;
+            page = first.Page;
+        }
         var size = new Size(ActualWidth > 0 ? ActualWidth : 1280, ActualHeight > 0 ? ActualHeight : 720);
         if (board && session.Layout != BoardSplitMode.Full) size.Width /= 2;
         var scale = Math.Min(192 / size.Width, 112 / size.Height);

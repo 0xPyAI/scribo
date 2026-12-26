@@ -103,7 +103,7 @@ internal sealed class RecoveryJournal(SessionLibrary library)
 
     internal Task ClearAsync()
     {
-        if (Active is not Guid id) return _last;
+        if (Active is not Guid id) return Busy ? _last : Task.CompletedTask;
         Active = null;
         Task previous = _last;
         return _last = Task.Run(async () =>

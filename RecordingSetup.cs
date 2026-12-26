@@ -19,7 +19,8 @@ internal sealed class RecordingSetup
     private readonly Button _start;
     private readonly Button _devices;
     private readonly Button _choose;
-    private readonly CancellationTokenSource _closed = new();
+    private static readonly string[] Rates = ["30 fps", "15 fps"];
+    private CancellationToken _closed;
     private readonly CaptureArea _area;
 
     internal string? Encoder { get; private set; }
@@ -30,7 +31,7 @@ internal sealed class RecordingSetup
         _dialog = new ToolDialog(owner, "Record screen",
             "Capture this area, including visible apps and annotations. Choose where to save the MP4. Recording starts after a three-second countdown.", 536);
         _size = _dialog.Label("");
-        _rate = _dialog.Add(new ComboBox { ItemsSource = new[] { "30 fps", "15 fps" }, SelectedIndex = 0, Padding = new Thickness(7) });
+        _rate = _dialog.Add(new ComboBox { ItemsSource = Rates, SelectedIndex = 0, Padding = new Thickness(7) });
         _cursor = _dialog.Add(new CheckBox { Content = "Include mouse pointer", IsChecked = true });
         _hd = _dialog.Add(new CheckBox { Content = "Fit within 1920 × 1080", IsChecked = true });
         _hd.Click += (_, _) => ShowSize();
@@ -103,7 +104,7 @@ internal sealed class RecordingSetup
         _devices.Content = "Looking for devices…";
         try
         {
-            var inputs = await VideoEncoder.DevicesAsync(Encoder, _closed.Token);
+            var inputs = await VideoEncoder.DevicesAsync(Encoder, _closed);
             Fill(_microphone, inputs.Microphones);
             Fill(_camera, inputs.Cameras);
             _dialog.Error(!_camera.IsEnabled && !_microphone.IsEnabled ? "No DirectShow microphones or cameras found." : "");
@@ -129,7 +130,9 @@ internal sealed class RecordingSetup
 
     internal bool Show()
     {
+        using var closing = new CancellationTokenSource();
+        _closed = closing.Token;
         try { return _dialog.ShowDialog() == true; }
-        finally { _closed.Cancel(); _closed.Dispose(); }
+        finally { closing.Cancel(); }
     }
 }

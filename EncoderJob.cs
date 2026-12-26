@@ -9,7 +9,7 @@ namespace Scribo;
 // terminates the encoder, even if it is still waiting on a capture device.
 internal sealed class EncoderJob : SafeHandleZeroOrMinusOneIsInvalid
 {
-    private EncoderJob() : base(true) { }
+    internal EncoderJob() : base(true) { }
 
     internal static EncoderJob Attach(Process encoder)
     {

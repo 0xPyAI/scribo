@@ -59,7 +59,16 @@ public partial class MainWindow
 
     private async Task FinishDraftAsync()
     {
-        try { await _journal.ClearAsync(); }
+        try
+        {
+            await _journal.ClearAsync();
+            if (_draftError != null)
+            {
+                _draftError = null;
+                sessionStatus.ToolTip = null;
+                UpdateSessionStatus();
+            }
+        }
         catch (Exception ex) { DraftError(ex); }
     }
 

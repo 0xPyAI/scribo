@@ -24,7 +24,8 @@ public partial class MainWindow
     private void EndLinkRequest()
     {
         _linkRequest = null;
-        _windowTimer.IsEnabled = _following && _links.Any;
+        if (!_links.Any) _following = false;
+        _windowTimer.IsEnabled = _following && _overlayWindow?.IsVisible == true;
         RefreshPresentation();
     }
 

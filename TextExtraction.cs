@@ -51,7 +51,7 @@ internal static class TextExtraction
 
     [DefaultDllImportSearchPaths(Search), DllImport(Native, CallingConvention = CallingConvention.Cdecl)]
     private static extern int TessBaseAPIInit5(nint handle, byte[] data, int size,
-        [MarshalAs(UnmanagedType.LPStr)] string language, int mode, nint configs, int count,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string language, int mode, nint configs, int count,
         nint variables, nint values, nuint variableCount, int nonDebugOnly);
 
     [DefaultDllImportSearchPaths(Search), DllImport(Native, CallingConvention = CallingConvention.Cdecl)]

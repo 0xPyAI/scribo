@@ -200,8 +200,7 @@ public partial class OverlayWindow : Window
         {
             if (!IsVisible)
             {
-                _viewTimer.Stop();
-                viewHud.Visibility = Visibility.Collapsed;
+                DismissHint();
                 StopReplay();
                 _cursorTrackingTimer?.Stop();
                 _cursorTrackingTimer = null;
@@ -1298,6 +1297,7 @@ public partial class OverlayWindow : Window
         CommitActiveText();
         CancelShape();
         var prepared = PrepareLayers(next.Active);
+        DismissHint();
         _document = next;
         laserLayer.Strokes.Clear();
         _inkVisible = true;

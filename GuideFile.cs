@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.IO;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -6,6 +7,8 @@ namespace Scribo;
 
 internal static class GuideFile
 {
+    private static readonly SearchValues<char> Base64 = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=");
+
     private const string Styles = """
         *{box-sizing:border-box}
         body{background:#f5f7fa;color:#10182c;font:17px/1.55 "Segoe UI",sans-serif;margin:0}
@@ -58,7 +61,7 @@ internal static class GuideFile
                 var step = steps[i];
                 if (step.X is not (>= 0 and <= 1) || step.Y is not (>= 0 and <= 1) ||
                     !step.Image.StartsWith("iVBORw0KGgo", StringComparison.Ordinal) ||
-                    step.Image.AsSpan().IndexOfAnyExcept("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=") >= 0)
+                    step.Image.AsSpan().ContainsAnyExcept(Base64))
                     throw new InvalidDataException($"Step {i + 1} has an invalid image or marker.");
                 int n = i + 1;
                 string caption = HtmlEncoder.Default.Encode(string.IsNullOrWhiteSpace(step.Caption)

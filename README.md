@@ -6,11 +6,11 @@
 [![Architecture](https://img.shields.io/badge/Architecture-WPF%20%2F%20Win32-blue?style=flat-square)](#architecture)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](#license)
 
-**Scribo** lets you draw over Windows apps, teach on a multi-page whiteboard and reopen your annotations later. It uses C#, WPF and Win32.
+**Scribo** lets you draw over Windows apps and teach on a multi-page whiteboard. Capture an area, hide sensitive details, extract text offline, record a walkthrough or turn clicks into a step-by-step guide. Reopen your drawings later with their layers and images intact.
 
 [![Scribo showing the editable quick-start board and the open session menu](assets/session-preview.png)](assets/session-preview.png)
 
-[Get started](#get-started) · [Screenshots](#screenshots) · [Tools](#tools) · [Keyboard shortcuts](#keyboard-shortcuts) · [Build and test](#build-and-test)
+[Get started](#get-started) · [Screenshots](#screenshots) · [Tools](#tools) · [Capture and annotate](#capture-and-annotate) · [Save and share](#save-and-share) · [Keyboard shortcuts](#keyboard-shortcuts) · [Build and test](#build-and-test)
 
 ## Get started
 
@@ -20,6 +20,7 @@
 2. Press `B` to switch between desktop ink and the board. Right-click the board button for paper styles and split layouts.
 3. Click the **yellow folder** or press `Ctrl+O` and open [examples/Quick-start.scribo](examples/Quick-start.scribo). You can also drag one `.scribo` file onto the toolbar.
 4. Press `S` to move an object. Press `T` and double-click a label to edit it. Use `Ctrl+Shift+S` to save your own copy.
+5. Press `F7` for Tools or `C` for the capture menu. Try `Ctrl+Shift+B` to capture an area on a new board.
 
 ### Published downloads
 
@@ -71,6 +72,11 @@ Click the four blue tiles or press `F7`. Right-click anywhere on the drawing sur
 - **Layers** (`Ctrl+L`) works on desktop ink and each board page. Select a row to edit it. Create, rename, duplicate, lock, hide or reorder layers. Upper rows draw in front. Erase, select, clear and replay operate on the selected layer. Undo also restores removed layers.
 - **Pan board** lets you drag with the left mouse button until you press `Esc` or change tools. With a drawing tool active, middle-drag also pans. Hold `Ctrl` and scroll to zoom around the pointer. **Zoom & fit** can fit all visible objects or reset the view. Each page remembers its position and zoom when saved.
 
+<p align="center">
+  <a href="assets/pages.png"><img src="assets/pages.png" width="380" alt="Board page thumbnails and controls for adding, moving or duplicating a page"></a>
+  <a href="assets/layers.png"><img src="assets/layers.png" width="360" alt="An editable presenter notes layer above a locked layer"></a>
+</p>
+
 ### Link ink to a window
 
 Open **Tools → Window ink** (`Ctrl+W`). Name the sheet, choose **Link next window** and switch to the target app within 20 seconds. Pick a drawing tool and annotate. Use the cursor or hold `F6` to interact with other apps. Scribo brings back each linked window’s ink when it comes forward, and shows normal desktop ink for other windows.
@@ -79,7 +85,7 @@ Each sheet has its own layers and history. Ink follows the window’s top-left c
 
 Sessions keep the drawings and your labels. The live links stay in memory and expire when a session closes. After reopening, choose a sheet and **Link again** to reconnect it to an app.
 
-### Capture and annotate
+## Capture and annotate
 
 Open the camera (`C`) and choose an area action. Drag across the frozen screen, press `Enter` for all displays or `Esc` to cancel.
 
@@ -124,9 +130,11 @@ The guide stays in memory until export. It is separate from drawing recovery. Ca
 
 | What you want | Where to find it | What the file contains |
 | --- | --- | --- |
-| Keep editing later | Folder → **Save session** (`Ctrl+S`) | A local `.scribo` file with desktop annotations, all board pages, positions, ink pressure, colors, fonts, badge counters, board style, layout and current page. |
+| Keep editing later | Folder → **Save session** (`Ctrl+S`) | A local `.scribo` file with desktop ink, window sheets, all board pages, layers, images, view positions, ink pressure, colors, fonts, badge counters, board style, layout and current page. |
 | Share just the drawing | Folder → **Export drawing** (`Ctrl+E`) | A PNG of the active canvas at display resolution. Desktop ink has a transparent background. Boards include their paper. Split mode exports the board half. |
 | Include visible apps | Camera (`C`) → **Copy to Clipboard** or **Save to PC** | A screenshot of all displays with visible annotations and effects. Save as PNG or JPEG, or paste the clipboard image into another app. |
+| Share an edited region | Camera → **Crop & redact** (`Ctrl+Shift+A`) | A clipboard image or a PNG of just the selected area with edits applied. |
+| Show a process | Camera → **Record screen** or **Create guide** | An MP4 recording or a standalone HTML guide with annotated screenshots. |
 
 **Before sharing**, check which output you chose. Session files are readable JSON and can contain images, notes on other pages and hidden layers. Drawing export uses the current view and visible layers regardless of the eye toggle. Both include images you added, including screen captures. Neither takes a fresh screenshot. A full screenshot can include private information on any display.
 
@@ -223,6 +231,9 @@ The Release build is in `bin\Release\net9.0-windows\`. To publish a self-contain
 | --- | --- |
 | `App.xaml.cs`, `AppSettings.cs`, `Logger.cs` | Startup, single-instance behavior, preferences and logs |
 | `MainWindow.xaml`, `MainWindow.xaml.cs`, `MainWindow.Sessions.cs` | Toolbar, shortcuts, file dialogs and save prompts |
+| `MainWindow.Toolkit.cs`, `MainWindow.Colors.cs`, `ToolDialog.xaml` | Tools menu, radial picker, colors and shared dialogs |
+| `BoardView.cs`, `MainWindow.Boards.cs`, `OverlayWindow.Boards.cs` | Layer management, thumbnails, pan and zoom |
+| `ShapeRecognition.cs`, `OverlayWindow.Presentation.cs`, `PresentationClock.cs` | Shape detection, eraser options, replay, lens and countdown |
 | `OverlayWindow.xaml`, `OverlayWindow.xaml.cs`, `ShapeHelper.cs` | InkCanvas, editing gestures, boards, shapes and effects |
 | `CanvasState.cs`, `DrawingDocument.cs`, `CanvasVisuals.cs` | Immutable annotations, per-page history, WPF rendering and PNG export |
 | `SessionFile.cs`, `AtomicFile.cs` | Versioned JSON, validation and file replacement |

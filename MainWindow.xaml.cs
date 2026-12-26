@@ -1406,7 +1406,7 @@ public partial class MainWindow : Window
         if (btnMagnifier != null) btnMagnifier.ToolTip = $"Magnifier ({_settings.KeyMagnifier}) — {_settings.Magnification}×, right-click for options";
         if (btnToggleEye != null) btnToggleEye.ToolTip = $"Hide / Show Drawings ({_settings.KeyToggleInk})";
         if (btnClear != null) btnClear.ToolTip = $"Clear Canvas ({_settings.KeyClear})";
-        if (btnScreenshot != null) btnScreenshot.ToolTip = $"Screenshot ({_settings.KeyScreenshot}) — Copy to Clipboard or Save to PC";
+        if (btnScreenshot != null) btnScreenshot.ToolTip = $"Capture ({_settings.KeyScreenshot}) — Screenshot, extract text, record video or make a guide";
         if (btnMinimize != null) btnMinimize.ToolTip = MinimizeHint;
     }
 

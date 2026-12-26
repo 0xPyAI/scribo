@@ -36,6 +36,7 @@ public partial class MainWindow
         overlay.IsVisibleChanged += (_, _) =>
         {
             if (!overlay.IsVisible) { EndGhost(); EndLinkRequest(); RequestRecordingStop(); }
+            else if (_following) _windowTimer.Start();
         };
         overlay.ReplayChanged += RefreshPresentation;
         overlay.DocumentChanged += RefreshPresentation;

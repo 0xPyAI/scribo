@@ -33,6 +33,18 @@ public class CaptureTests
     });
 
     [Fact]
+    public Task NewSessionDismissesTransientCaptureHints() => OnSta(() =>
+    {
+        var overlay = new OverlayWindow();
+        overlay.ShowViewHint("A previous capture");
+        Assert.Equal(Visibility.Visible, overlay.viewHud.Visibility);
+        overlay.LoadSession(ScriboSession.Empty);
+        Assert.Equal(Visibility.Collapsed, overlay.viewHud.Visibility);
+        Assert.Empty(overlay.viewLabel.Text);
+        overlay.Close();
+    });
+
+    [Fact]
     public Task RedactionIsBakedIntoSessionWithoutTheOriginal() => OnSta(() =>
     {
         var sample = Sample();
@@ -82,6 +94,18 @@ public class CaptureTests
         edit.Reset();
         Assert.False(edit.CanUndo);
         Assert.Equal(Pixel(original, 42, 52), Pixel(edit.Preview, 42, 52));
+    });
+
+    [Fact]
+    public Task PenStrokesRemainVisibleOverImportedPictures() => OnSta(() =>
+    {
+        var image = new Picture(new ItemBounds(0, 0, 490, 112), ImageData.Encode(Sample()));
+        var line = new InkStroke([new InkPoint(10, 94, 0.5f), new InkPoint(470, 94, 0.5f)],
+            0xFFFF0000, 8, 8, false, false, true, false);
+        var data = CanvasPage.Empty with { Items = [image], Strokes = [line] };
+        var rendering = CanvasVisuals.Render(data, Brushes.Transparent, new Size(490, 112), new DpiScale(1, 1));
+        Assert.Equal(Colors.Red, Pixel(rendering, 200, 94));
+        Assert.Equal(Colors.White, Pixel(rendering, 200, 108));
     });
 
     [Fact]

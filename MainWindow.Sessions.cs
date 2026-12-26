@@ -222,10 +222,11 @@ public partial class MainWindow
         try
         {
             // Restore the ink under the toolbar, then let WPF and the compositor present the frame.
-            _overlayWindow!.SetExclusionZone(Rect.Empty);
+            _overlayWindow!.DismissHint();
+            _overlayWindow.SetExclusionZone(Rect.Empty);
             Opacity = 0;
             await Dispatcher.Yield(DispatcherPriority.Background);
-            NativeMethods.DwmFlush();
+            if (NativeMethods.DwmFlush() != 0) await Task.Delay(50);
             return ScreenCaptureHelper.CaptureScreen();
         }
         finally

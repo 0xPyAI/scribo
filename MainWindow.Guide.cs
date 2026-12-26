@@ -57,7 +57,7 @@ public partial class MainWindow
         {
             Hide();
             overlay.Hide();
-            NativeMethods.DwmFlush();
+            if (NativeMethods.DwmFlush() != 0) await Task.Delay(50);
             (steps, issue) = await _guide.RunAsync();
         }
         finally

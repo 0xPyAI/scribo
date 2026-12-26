@@ -81,6 +81,21 @@ public class WindowInkTests
     });
 
     [Fact]
+    public Task WindowOnlySessionsGetARecentPreview() => OnSta(() =>
+    {
+        var overlay = new OverlayWindow();
+        var id = overlay.AddWindowSheet("Demo");
+        overlay.SelectWindowSheet(id);
+        overlay.InsertPicture(ImageData.Encode(CaptureTests.Sample()), false);
+        var data = RoundTrip(overlay.CaptureSession());
+        overlay.LoadSession(data);
+        Assert.Null(overlay.WindowId);
+        var preview = overlay.RecentThumbnail(data);
+        Assert.Equal(System.Windows.Media.Colors.White, Pixel(preview, 63, 60));
+        overlay.Close();
+    });
+
+    [Fact]
     public Task SessionChecksAllWindowContentAndIdentifiers() => OnSta(() =>
     {
         var sheet = new WindowSheet(Guid.NewGuid(), "Example", CanvasPage.Empty);
