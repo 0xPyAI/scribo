@@ -15,7 +15,8 @@ internal sealed record ScriboSession(int Version, CanvasPage Desktop, ImmutableA
 
     internal ScriboSession WithFormatVersion() => this with
     {
-        Version = Boards.Prepend(Desktop).Any(page => page.View != null || page.Layers != null) ? CurrentVersion : 1
+        Version = Boards.Prepend(Desktop).Any(page => page.View != null || page.Layers != null ||
+            page.Items.Any(item => item is Picture)) ? CurrentVersion : 1
     };
 }
 
@@ -117,10 +118,23 @@ internal static class SessionFile
 
                 foreach (var item in layer.Items)
                 {
-                    if (item == null || !ValidItem(item))
-                        throw new InvalidDataException("Invalid text, badge, or filled shape.");
+                    if (item == null || !ValidItem(item) || item is Picture && data.Version < 2)
+                        throw new InvalidDataException("Invalid drawing object.");
                 }
             }
+        }
+        CheckPictures(data, []);
+    }
+
+    internal static void CheckPictures(ScriboSession data, IEnumerable<Picture> added)
+    {
+        long pixels = 0, bytes = 0;
+        foreach (var picture in data.Boards.Prepend(data.Desktop).SelectMany(page => page.Pictures()).Concat(added))
+        {
+            pixels += ImageData.PixelCount(picture.Png);
+            bytes += picture.Png.Length;
+            if (pixels > 64_000_000 || bytes > 50 * 1024 * 1024)
+                throw new InvalidDataException("This session has too many images. Use a smaller image or start a new session.");
         }
     }
 
@@ -135,6 +149,7 @@ internal static class SessionFile
 
         return item switch
         {
+            Picture picture => bounds.Width is > 0 && bounds.Height is > 0 && picture.Png.Length > 0,
             TextNote note => note.Text.Length is > 0 and <= MaxTextLength &&
                 note.FontSize is >= 1 and <= 1000 &&
                 note.Font is "Segoe UI" or "Arial" or "Calibri" or "Consolas" or "Comic Sans MS" or

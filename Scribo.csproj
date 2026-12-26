@@ -35,4 +35,21 @@
     <Resource Include="app.ico" />
   </ItemGroup>
 
+  <!-- Use the native C API so the language model stays in memory, including in single-file builds. -->
+  <PropertyGroup>
+    <OcrVersion>5.5.11</OcrVersion>
+    <EnglishVersion>1.0.0</EnglishVersion>
+    <OcrRuntime>$(RuntimeIdentifier)</OcrRuntime>
+    <OcrRuntime Condition="'$(OcrRuntime)' == ''">$(NETCoreSdkRuntimeIdentifier)</OcrRuntime>
+    <OcrPath>$(NuGetPackageRoot)tesseractocr\$(OcrVersion)</OcrPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="TesseractOCR" Version="[$(OcrVersion)]" />
+    <PackageDownload Include="TesseractOCR.Languages.English" Version="[$(EnglishVersion)]" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)tesseractocr.languages.english\$(EnglishVersion)\tessdata\eng.traineddata" LogicalName="eng.traineddata" />
+    <EmbeddedResource Include="$(OcrPath)\native-licenses\*.txt" LogicalName="licenses.%(Filename).txt" />
+    <Content Include="$(OcrPath)\runtimes\$(OcrRuntime)\native\*.dll" Link="%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

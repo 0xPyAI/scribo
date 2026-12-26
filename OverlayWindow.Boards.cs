@@ -178,6 +178,7 @@ public partial class OverlayWindow
             case LayerAction.Duplicate:
             case LayerAction.Add:
                 if (layers.Count >= CanvasPage.MaxLayers) return false;
+                if (action == LayerAction.Duplicate) SessionFile.CheckPictures(_document.Snapshot(), current.Items.OfType<Picture>());
                 var next = action == LayerAction.Add
                     ? new DrawingLayer($"Layer {layers.Count + 1}", true, false, [], [])
                     : current with { Name = current.Name[..Math.Min(current.Name.Length, 55)] + " copy", Locked = false, Visible = true };
@@ -219,6 +220,7 @@ public partial class OverlayWindow
     {
         CommitActiveText();
         if ((uint)index >= _document.PageCount) return false;
+        if (action == PageAction.Duplicate) SessionFile.CheckPictures(_document.Snapshot(), _document.BoardAt(index).Pictures());
         bool changed = action switch
         {
             PageAction.Select => _document.GoTo(index),
@@ -235,6 +237,49 @@ public partial class OverlayWindow
         ApplySmartPenColor(CurrentBoardMode);
         DocumentChanged?.Invoke();
         return true;
+    }
+
+    internal void InsertPicture(string png, bool newBoard)
+    {
+        CommitActiveText();
+        if (!newBoard && !CanEditLayer)
+            throw new InvalidOperationException("Select an unlocked, visible layer to insert a picture.");
+        var image = ImageData.FromPng(png);
+        SessionFile.CheckPictures(_document.Snapshot(), [new Picture(default, png)]);
+        if (newBoard && !EditPage(PageAction.Insert, CurrentBoardPage - 1))
+            throw new InvalidOperationException("The board has reached its page limit.");
+        SetPanMode(false);
+        StopReplay();
+        _inkVisible = true;
+        UpdateLayout();
+        double width = (drawingSurface.ActualWidth > 0 ? drawingSurface.ActualWidth : 1280) / View.Zoom;
+        double height = (drawingSurface.ActualHeight > 0 ? drawingSurface.ActualHeight : 720) / View.Zoom;
+        double fit = Math.Min(width / image.PixelWidth, height / image.PixelHeight);
+        double scale = newBoard ? fit * 0.95 : Math.Min(fit * 0.78, 1 / View.Zoom);
+        double w = image.PixelWidth * scale, h = image.PixelHeight * scale;
+        var picture = new Picture(View.ToWorld(new ItemBounds((width - w) / 2, (height - h) / 2, w, h)), png);
+        if (newBoard)
+        {
+            History.Record(CanvasPage.Empty with
+            {
+                Layers = [
+                    new DrawingLayer("Capture", true, true, [], [picture]),
+                    new DrawingLayer("Annotations", true, false, [], [])
+                ]
+            });
+            History.LayerIndex = 1;
+            DisplayPage();
+            SetTool(ToolType.Pen);
+            DocumentChanged?.Invoke();
+            ShowViewHint("Draw on top   ·   Ctrl+L to unlock the capture");
+        }
+        else
+        {
+            Record(Page with { Items = Page.Items.Insert(0, picture) });
+            DisplayPage();
+            SetTool(ToolType.Select);
+            inkCanvas.Select(new[] { inkCanvas.Children[0] });
+        }
     }
 
     internal BitmapSource BoardThumbnail(int index, int width)

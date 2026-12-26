@@ -80,6 +80,7 @@ internal static class CanvasVisuals
         var bounds = view.ToWorld(Bounds(element));
         return element switch
         {
+            Image { Tag: Picture picture } => picture with { Bounds = bounds },
             Border { Tag: int number } badge => new StepBadge(bounds, Pack(badge.Background), number),
             Border { Child: TextBlock text } => new TextNote(bounds, Pack(text.Foreground), text.Text,
                 text.FontFamily.Source, text.FontSize, text.FontWeight == FontWeights.Bold,
@@ -95,6 +96,12 @@ internal static class CanvasVisuals
         var color = Unpack(item.Color);
         FrameworkElement element = item switch
         {
+            Picture picture => new Image
+            {
+                Source = ImageData.FromPng(picture.Png),
+                Stretch = Stretch.Fill,
+                Tag = picture
+            },
             TextNote text => new Border
             {
                 Background = Brushes.Transparent,

@@ -14,7 +14,7 @@
 
 ## Get started
 
-**To use editable sessions, run this source checkout** on Windows 10 or 11 with the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). From the project directory, run `dotnet run --project Scribo.csproj -c Release` or double-click `run.bat`. In a source checkout with an SDK, the launcher builds Release first, even if an older executable is present. In an extracted release package it starts the bundled executable.
+**To use the current tools, run this source checkout** on Windows 10 or 11 with the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). From the project directory, run `dotnet run --project Scribo.csproj -c Release` or double-click `run.bat`. In a source checkout with an SDK, the launcher builds Release first, even if an older executable is present. In an extracted release package it starts the bundled executable.
 
 1. Pick **Pen** (`P`) and draw. Press `Esc` to interact with the app underneath.
 2. Press `B` to switch between desktop ink and the board. Right-click the board button for paper styles and split layouts.
@@ -71,6 +71,19 @@ Click the four blue tiles or press `F7`. Right-click anywhere on the drawing sur
 - **Layers** (`Ctrl+L`) works on desktop ink and each board page. Select a row to edit it. Create, rename, duplicate, lock, hide or reorder layers. Upper rows draw in front. Erase, select, clear and replay operate on the selected layer. Undo also restores removed layers.
 - **Pan board** lets you drag with the left mouse button until you press `Esc` or change tools. With a drawing tool active, middle-drag also pans. Hold `Ctrl` and scroll to zoom around the pointer. **Zoom & fit** can fit all visible objects or reset the view. Each page remembers its position and zoom when saved.
 
+### Capture and annotate
+
+Open the camera (`C`) and choose an area action. Drag across the frozen screen, press `Enter` for all displays or `Esc` to cancel.
+
+- **Capture to board** creates a new page with the screenshot on a locked layer and an empty drawing layer on top. Open Layers to unlock the capture if you want to resize it.
+- **Crop & redact** opens a preview. Choose Redact, Pixelate or Blur, then drag across the image. Undo the last edit with `Ctrl+Z`. Copy the result, save a PNG or send it to a new board. To start with a local file, choose **Tools → Edit image**.
+- **Extract text** reads English locally using the bundled OCR model. Correct any mistakes in the preview, then click **Copy text**. Small or stylized text may need a closer view.
+- **Insert image** (`Ctrl+I`) adds a PNG, JPEG or BMP to the active layer. You can also drop one image on Scribo or paste a bitmap with `Ctrl+V`. Use Select (`S`) to move, resize or delete the image. The session embeds a copy of its pixels.
+
+[![Reviewing three sample email addresses with solid redaction, pixelation and blur](assets/review.png)](assets/review.png)
+
+**Use Redact for sensitive details.** It replaces the selected pixels with solid black before output. Check every edge. Blur and pixelation can leave details readable. Editing a copy does not change the original file, other board pages or previous clipboard entries.
+
 ## Save and share
 
 | What you want | Where to find it | What the file contains |
@@ -79,7 +92,7 @@ Click the four blue tiles or press `F7`. Right-click anywhere on the drawing sur
 | Share just the drawing | Folder → **Export drawing** (`Ctrl+E`) | A PNG of the active canvas at display resolution. Desktop ink has a transparent background. Boards include their paper. Split mode exports the board half. |
 | Include visible apps | Camera (`C`) → **Copy to Clipboard** or **Save to PC** | A screenshot of all displays with visible annotations and effects. Save as PNG or JPEG, or paste the clipboard image into another app. |
 
-**Before sharing**, check which output you chose. Session files are readable JSON and can contain notes on other pages and hidden layers. Drawing export uses the current view and visible layers regardless of the eye toggle. Neither option captures desktop pixels, the toolbar, selection handles or vanishing laser trails. A screenshot can include private information on any display.
+**Before sharing**, check which output you chose. Session files are readable JSON and can contain images, notes on other pages and hidden layers. Drawing export uses the current view and visible layers regardless of the eye toggle. Both include images you added, including screen captures. Neither takes a fresh screenshot. A full screenshot can include private information on any display.
 
 A purple dot on the folder marks unsaved changes. Scribo prompts before closing, creating a new session or opening another one when there are unsaved edits. Cancel keeps your current work. Saves write a temporary file beside the destination before replacing it. Save explicitly during long sessions. There is no crash recovery or automatic cloud backup.
 
@@ -109,6 +122,9 @@ These are the defaults while the toolbar or drawing surface has focus. Scribo re
 | `Ctrl+0`, `Ctrl+1` | Reset the board view, fit visible content |
 | Hold `F6` | Temporarily click through desktop ink |
 | `Ctrl+Shift+C` | Quick save a screenshot of all displays |
+| `Ctrl+Shift+A`, `Ctrl+Shift+B` | Capture and review an area, capture directly to a new board |
+| `Ctrl+Shift+T` | Select an area to recognize English text |
+| `Ctrl+I`, `Ctrl+V` | Insert or paste an image outside text editing |
 | `Ctrl+N`, `Ctrl+O` | New session, open session |
 | `Ctrl+S`, `Ctrl+Shift+S` | Save, save as |
 | `Ctrl+E`, `C` | Export drawing as PNG, open screenshot menu |
@@ -132,7 +148,8 @@ Use the gear to change the toolbar orientation, one-key shortcuts, hold-to-selec
 Settings normally live in `%APPDATA%\Scribo\settings.json`. To use portable settings, put a writable `settings.json` containing `{}` beside the executable before launch.
 
 - Coordinates use WPF logical units. A smaller screen or split view can clip content. The file retains the original positions.
-- Scribo opens version 1 sessions. Layers and saved board views use version 2. Limits are 500 board pages, 32 layers per canvas, 50,000 annotations, one million ink points, 100,000 characters per note and 64 MiB per file. PNG drawing export is capped at 64 million pixels.
+- Scribo opens version 1 sessions. Layers, embedded images and saved board views use version 2. Limits are 500 board pages, 32 layers per canvas, 50,000 annotations, one million ink points, 100,000 characters per note and 64 MiB per file. PNG drawing export is capped at 64 million pixels.
+- Each imported image is limited to 20 million pixels, 32,768 pixels per side and 32 MiB before and after PNG conversion. A session can contain up to 64 million image pixels and 50 MiB of Base64 image data, counting duplicates.
 - Boards pan in both directions within 800,000 logical units of the origin, with 12.5% to 800% zoom. Panning alone doesn’t mark a file as changed. Use Save to remember a new view.
 - Scribo uses the Windows desktop for screenshots. Protected windows may appear blank.
 
@@ -156,8 +173,12 @@ The Release build is in `bin\Release\net9.0-windows\`. To publish a self-contain
 | `OverlayWindow.xaml`, `OverlayWindow.xaml.cs`, `ShapeHelper.cs` | InkCanvas, editing gestures, boards, shapes and effects |
 | `CanvasState.cs`, `DrawingDocument.cs`, `CanvasVisuals.cs` | Immutable annotations, per-page history, WPF rendering and PNG export |
 | `SessionFile.cs`, `AtomicFile.cs` | Versioned JSON, validation and file replacement |
+| `RegionWindow.cs`, `MainWindow.Capture.cs`, `CaptureReview.cs`, `PrivacyEditor.cs` | Selection, import, privacy edits and output |
+| `ImageData.cs`, `TextExtraction.cs` | Embedded images and offline English OCR |
 | `NativeMethods.cs`, `ScreenCaptureHelper.cs`, `TrayHelper.cs` | Win32 integration, screen capture and system tray |
 
 ## License
 
 This project is open-source and available under the [MIT License](LICENSE).
+
+NuGet restores the Windows libraries from [TesseractOCR](https://www.nuget.org/packages/TesseractOCR/5.5.11) and the [English model](https://www.nuget.org/packages/TesseractOCR.Languages.English/1.0.0). Tesseract and its English model use Apache 2.0. The application embeds the native license texts for Tesseract and Leptonica.

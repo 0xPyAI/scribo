@@ -94,7 +94,9 @@ public partial class MainWindow
 
         void Apply(PageAction action, int index, int target = 0)
         {
-            if (!overlay.EditPage(action, index, target)) return;
+            try { if (!overlay.EditPage(action, index, target)) return; }
+            catch (System.IO.InvalidDataException ex) { dialog.Error(ex.Message); return; }
+            dialog.Error("");
             UpdateBoardUi(overlay.CurrentBoardMode);
             selected = overlay.CurrentBoardPage - 1;
             offset = selected / batch * batch;
@@ -188,7 +190,8 @@ public partial class MainWindow
                 dialog.Error("Enter a name for the layer.");
                 return;
             }
-            if (overlay.EditLayer(action, overlay.LayerIndex, name.Text)) Refresh();
+            try { if (overlay.EditLayer(action, overlay.LayerIndex, name.Text)) Refresh(); }
+            catch (System.IO.InvalidDataException ex) { dialog.Error(ex.Message); }
         }
 
         void RefreshActions()

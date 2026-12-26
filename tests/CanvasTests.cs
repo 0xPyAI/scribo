@@ -10,6 +10,9 @@ using System.IO;
 using System.Windows.Threading;
 using static Scribo.OverlayWindow;
 
+// WPF shares a process-wide BAML schema cache across all STA dispatchers.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace Scribo.Tests;
 
 public class CanvasTests

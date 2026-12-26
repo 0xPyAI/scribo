@@ -1960,7 +1960,14 @@
                                     <DropShadowEffect x:Name="screenshotShadow" BlurRadius="0" ShadowDepth="5" Direction="315" Color="#0F172A" Opacity="0.30"/>
                                 </Border.Effect>
                                 <StackPanel Orientation="Vertical">
-                                    <TextBlock Text="ALL DISPLAYS" Foreground="#4F46E5" Margin="6" FontSize="10" FontWeight="Bold"/>
+                                    <TextBlock Text="SELECT AN AREA" Foreground="#4F46E5" Margin="6" FontSize="10" FontWeight="Bold"/>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Click="Area_Click" Tag="Board"
+                                            Content="Capture to board" FontWeight="SemiBold" ToolTip="Ctrl+Shift+B"/>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Click="Area_Click" Tag="Review"
+                                            Content="Crop &amp; redact…" FontWeight="SemiBold" ToolTip="Ctrl+Shift+A"/>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Click="Area_Click" Tag="Recognize"
+                                            Content="Extract text…" FontWeight="SemiBold" ToolTip="Ctrl+Shift+T"/>
+                                    <TextBlock Text="ALL DISPLAYS" Foreground="#4F46E5" Margin="6,10,6,6" FontSize="10" FontWeight="Bold"/>
                                     <!-- Option 1: Copy to Clipboard -->
                                     <Button x:Name="btnCopyClipboard"
                                             Style="{StaticResource ShapeMenuItemStyle}"

@@ -23,7 +23,7 @@ public partial class MainWindow
 
     private void Session_DragOver(object sender, DragEventArgs e)
     {
-        e.Effects = !_fileBusy && DroppedSession(e.Data) != null
+        e.Effects = !_fileBusy && !_toolBusy && (DroppedSession(e.Data) != null || DroppedImage(e.Data) != null)
             ? e.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
@@ -33,6 +33,8 @@ public partial class MainWindow
         e.Handled = true;
         if (DroppedSession(e.Data) is string path)
             await RunSessionActionAsync(SessionAction.Open, path);
+        else if (DroppedImage(e.Data) is string image)
+            RunToolAsync(() => ImportImageAsync(image));
     }
 
     private void BtnSession_Click(object sender, RoutedEventArgs e)
@@ -71,7 +73,7 @@ public partial class MainWindow
 
     private async Task RunSessionActionAsync(SessionAction action, string? path = null)
     {
-        if (_fileBusy || _overlayWindow == null || _draggingSize) return;
+        if (_fileBusy || _toolBusy || _overlayWindow == null || _draggingSize) return;
         _fileBusy = true;
         try
         {

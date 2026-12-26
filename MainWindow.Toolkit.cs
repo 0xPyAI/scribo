@@ -20,6 +20,9 @@ public partial class MainWindow
     {
         var overlay = _overlayWindow!;
         overlay.ConfigureTools(_settings);
+        overlay.AllowDrop = true;
+        overlay.PreviewDragOver += Session_DragOver;
+        overlay.PreviewDrop += Session_Drop;
         txtBoardPage.Cursor = Cursors.Hand;
         txtBoardPage.ToolTip = "Manage pages (Ctrl+G)";
         txtBoardPage.MouseLeftButtonUp += (_, _) => RunTool(PageManager);
@@ -64,10 +67,22 @@ public partial class MainWindow
     private bool HandleToolShortcut(Key key, ModifierKeys modifiers, bool repeat)
     {
         if (_toolBusy || _ghost) return true;
+        if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key is Key.A or Key.B or Key.T)
+        {
+            var task = key == Key.A ? AreaTask.Review : key == Key.B ? AreaTask.Board : AreaTask.Recognize;
+            if (!repeat) RunToolAsync(() => CaptureAreaAsync(task));
+            return true;
+        }
         if (modifiers == ModifierKeys.Control)
         {
             switch (key)
             {
+                case Key.I: if (!repeat) RunToolAsync(() => ImportImageAsync()); return true;
+                case Key.V:
+                    try { if (!Clipboard.ContainsImage()) return false; }
+                    catch (System.Runtime.InteropServices.COMException) { return true; }
+                    if (!repeat) RunToolAsync(PasteImageAsync);
+                    return true;
                 case Key.L: if (!repeat) RunTool(LayerManager); return true;
                 case Key.G: if (!repeat) RunTool(PageManager); return true;
                 case Key.D0 or Key.NumPad0: _overlayWindow!.SetView(BoardView.Home); return true;
@@ -232,6 +247,12 @@ public partial class MainWindow
             new Tile(_overlayWindow.IsReplaying ? "Stop replay" : "Replay ink", "\uE768", () => RunTool(Replay), Active: _overlayWindow.IsReplaying),
             new Tile("Tool wheel", "\uECA5", ShowWheel, "Right-click a drawing surface or press F2"));
         Section("CAPTURE",
+            new Tile("To board", "\uE8B9", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Board)), "Capture an area on a new board · Ctrl+Shift+B"),
+            new Tile("Area & redact", "\uE722", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Review)), "Select, redact, pixelate or blur · Ctrl+Shift+A"),
+            new Tile("Extract text", "\uE8D2", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Recognize)), "Extract English text offline · Ctrl+Shift+T"),
+            new Tile("Edit image", "\uE70F", () => RunToolAsync(() => ImportImageAsync(review: true)), "Redact or extract text from an image file"),
+            new Tile("Insert image", "\uEB9F", () => RunToolAsync(() => ImportImageAsync()), "Place an image on the selected layer · Ctrl+I"),
+            new Tile("Paste image", "\uE77F", () => RunToolAsync(PasteImageAsync), "Paste an image from the clipboard · Ctrl+V"),
             new Tile("Quick save", "\uE74E", () => _ = RunSessionActionAsync(SessionAction.QuickSave), "Save all displays · Ctrl+Shift+C"),
             new Tile("Save folder", "\uE838", () => RunTool(() => ChooseQuickFolder()), _settings.QuickSaveFolder));
         toolsList.Children.Add(new TextBlock

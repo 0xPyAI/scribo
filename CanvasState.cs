@@ -14,7 +14,10 @@ internal readonly record struct ItemBounds(double Left, double Top, double? Widt
 [JsonDerivedType(typeof(TextNote), "text")]
 [JsonDerivedType(typeof(StepBadge), "badge")]
 [JsonDerivedType(typeof(FilledShape), "shape")]
+[JsonDerivedType(typeof(Picture), "image")]
 internal abstract record CanvasItem(ItemBounds Bounds, uint Color);
+
+internal sealed record Picture(ItemBounds Bounds, string Png) : CanvasItem(Bounds, 0);
 
 internal sealed record TextNote(ItemBounds Bounds, uint Color, string Text, string Font,
     double FontSize, bool Bold, bool Italic, bool Underline) : CanvasItem(Bounds, Color);
@@ -46,6 +49,9 @@ internal sealed record CanvasPage(ImmutableList<InkStroke> Strokes, ImmutableLis
     [JsonIgnore]
     public ImmutableList<DrawingLayer> AllLayers => Layers ??
         [new DrawingLayer("Layer 1", true, false, Strokes, Items)];
+
+    internal IEnumerable<Picture> Pictures() =>
+        Layers == null ? Items.OfType<Picture>() : Layers.SelectMany(l => l.Items).OfType<Picture>();
 
     public CanvasPage Contents(int index) => Layers == null ? this : Layers[index].Contents(NextBadge);
 

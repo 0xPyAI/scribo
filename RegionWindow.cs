@@ -107,6 +107,8 @@ internal sealed class RegionWindow : Window
         };
     }
 
+    internal BitmapSource Crop() => ImageData.Pixels(_screen, Pixels);
+
     internal static Int32Rect ToPixels(Rect area, Size view, int width, int height)
     {
         int X(double v) => Math.Clamp((int)Math.Round(v * width / view.Width), 0, width);
