@@ -496,6 +496,14 @@ public partial class OverlayWindow : Window
         FinishText(cancel: false);
     }
 
+    private static TextNote EditorNote(TextBox editor, Border? original)
+    {
+        var bounds = original == null ? CanvasVisuals.Bounds(editor) : CanvasVisuals.Bounds(original);
+        return new TextNote(bounds, CanvasVisuals.Pack(((SolidColorBrush)editor.Foreground).Color),
+            editor.Text, editor.FontFamily.Source, editor.FontSize, editor.FontWeight == FontWeights.Bold,
+            editor.FontStyle == FontStyles.Italic, editor.TextDecorations?.Count > 0);
+    }
+
     internal void FinishText(bool cancel)
     {
         var editor = _activeTextBox;
@@ -514,13 +522,7 @@ public partial class OverlayWindow : Window
         }
 
         if (!string.IsNullOrWhiteSpace(editor.Text))
-        {
-            var bounds = original == null ? CanvasVisuals.Bounds(editor) : CanvasVisuals.Bounds(original);
-            var note = new TextNote(bounds, CanvasVisuals.Pack(((SolidColorBrush)editor.Foreground).Color),
-                editor.Text, editor.FontFamily.Source, editor.FontSize, editor.FontWeight == FontWeights.Bold,
-                editor.FontStyle == FontStyles.Italic, editor.TextDecorations?.Count > 0);
-            inkCanvas.Children.Insert(index, CanvasVisuals.CreateItem(note));
-        }
+            inkCanvas.Children.Insert(index, CanvasVisuals.CreateItem(EditorNote(editor, original)));
         RecordCanvas();
     }
 
@@ -1253,6 +1255,26 @@ public partial class OverlayWindow : Window
         return _document.Snapshot();
     }
 
+    internal ScriboSession? RecoverySnapshot()
+    {
+        // Project the in-progress text edit into a copy. Autosave must never take
+        // focus, commit the text, end a pen gesture or add an undo record.
+        if (_activeTextBox is TextBox editor)
+        {
+            int index = inkCanvas.Children.IndexOf(editor);
+            var items = Page.Items;
+            if (_originalNote != null && (uint)index < items.Count)
+                items = items.RemoveAt(index);
+            if (!string.IsNullOrWhiteSpace(editor.Text))
+            {
+                var note = EditorNote(editor, _originalNote);
+                items = items.Insert(Math.Clamp(index, 0, items.Count), note with { Bounds = View.ToWorld(note.Bounds) });
+            }
+            if (!items.SequenceEqual(Page.Items)) return _document.Snapshot(Page with { Items = items });
+        }
+        return HasUnsavedChanges ? _document.Snapshot() : null;
+    }
+
     internal BitmapSource RenderDrawing()
     {
         CommitActiveText();
@@ -1267,11 +1289,12 @@ public partial class OverlayWindow : Window
         DocumentChanged?.Invoke();
     }
 
-    internal void LoadSession(ScriboSession session)
+    internal void LoadSession(ScriboSession session, bool recovered = false)
     {
         SetPanMode(false);
         StopReplay();
         var next = new DrawingDocument(session);
+        if (recovered) next.MarkRecovered();
         CommitActiveText();
         CancelShape();
         var prepared = PrepareLayers(next.Active);

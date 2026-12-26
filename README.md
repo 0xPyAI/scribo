@@ -94,7 +94,20 @@ Open the camera (`C`) and choose an area action. Drag across the frozen screen, 
 
 **Before sharing**, check which output you chose. Session files are readable JSON and can contain images, notes on other pages and hidden layers. Drawing export uses the current view and visible layers regardless of the eye toggle. Both include images you added, including screen captures. Neither takes a fresh screenshot. A full screenshot can include private information on any display.
 
-A purple dot on the folder marks unsaved changes. Scribo prompts before closing, creating a new session or opening another one when there are unsaved edits. Cancel keeps your current work. Saves write a temporary file beside the destination before replacing it. Save explicitly during long sessions. There is no crash recovery or automatic cloud backup.
+A purple dot on the folder marks unsaved changes. Scribo prompts before closing, creating a new session or opening another one when there are unsaved edits. Cancel keeps your current work. Saves write a temporary file beside the destination before replacing it.
+
+### Recent sessions and recovery
+
+Open the folder → **Recent & recovery** (`Ctrl+Shift+O`) to reopen a saved file, clear cached previews or change either of these defaults.
+
+- **Recovery** saves a separate local draft every 15 seconds when work has changed. It includes notes you are still typing. After an interruption, Scribo offers to restore the draft as an untitled session. Save it with `Ctrl+S` or choose **Keep for later** to leave a draft in the list. Closing with a save or an intentional discard removes the current draft. Changes after the last successful snapshot can be lost.
+- **Recent sessions** stores up to ten file paths and thumbnail previews. Clearing the list leaves your drawings in place. Turning off future previews leaves the existing list available until you clear it.
+
+These files can contain private material. Scribo stores them in `%LOCALAPPDATA%\Scribo\Sessions` or in `ScriboData` alongside portable settings. There is no cloud backup.
+
+<p align="center">
+  <a href="assets/library.png"><img src="assets/library.png" width="510" alt="Restore an unsaved draft or reopen a recent board from its thumbnail"></a>
+</p>
 
 ## Annotate and present
 
@@ -126,6 +139,7 @@ These are the defaults while the toolbar or drawing surface has focus. Scribo re
 | `Ctrl+Shift+T` | Select an area to recognize English text |
 | `Ctrl+I`, `Ctrl+V` | Insert or paste an image outside text editing |
 | `Ctrl+N`, `Ctrl+O` | New session, open session |
+| `Ctrl+Shift+O` | Recent sessions and recovery |
 | `Ctrl+S`, `Ctrl+Shift+S` | Save, save as |
 | `Ctrl+E`, `C` | Export drawing as PNG, open screenshot menu |
 | `P`, `H`, `L`, `E` | Pen, highlighter, laser, stroke eraser |
@@ -173,6 +187,7 @@ The Release build is in `bin\Release\net9.0-windows\`. To publish a self-contain
 | `OverlayWindow.xaml`, `OverlayWindow.xaml.cs`, `ShapeHelper.cs` | InkCanvas, editing gestures, boards, shapes and effects |
 | `CanvasState.cs`, `DrawingDocument.cs`, `CanvasVisuals.cs` | Immutable annotations, per-page history, WPF rendering and PNG export |
 | `SessionFile.cs`, `AtomicFile.cs` | Versioned JSON, validation and file replacement |
+| `SessionLibrary.cs`, `MainWindow.Library.cs` | Recent previews, draft storage and restoration |
 | `RegionWindow.cs`, `MainWindow.Capture.cs`, `CaptureReview.cs`, `PrivacyEditor.cs` | Selection, import, privacy edits and output |
 | `ImageData.cs`, `TextExtraction.cs` | Embedded images and offline English OCR |
 | `NativeMethods.cs`, `ScreenCaptureHelper.cs`, `TrayHelper.cs` | Win32 integration, screen capture and system tray |

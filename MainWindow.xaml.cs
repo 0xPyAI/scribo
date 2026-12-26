@@ -124,6 +124,7 @@ public partial class MainWindow : Window
 
         _overlayWindow.DocumentChanged += UpdateDocumentControls;
         UpdateDocumentControls();
+        InitializeLibrary();
 
         _overlayWindow.PenColorAutoChanged += (color) =>
         {
@@ -245,7 +246,7 @@ public partial class MainWindow : Window
         }
 
         _overlayWindow?.CommitActiveText();
-        if (!_closingConfirmed && _overlayWindow?.HasUnsavedChanges == true)
+        if (!_closingConfirmed && (_overlayWindow?.HasUnsavedChanges == true || _journal?.Active != null || _journal?.Busy == true))
         {
             e.Cancel = true;
             Dispatcher.InvokeAsync(() => RunSessionActionAsync(SessionAction.Exit));
@@ -253,6 +254,7 @@ public partial class MainWindow : Window
         }
 
         if (_overlayWindow != null) _overlayWindow.Closing -= OverlayWindow_Closing;
+        _draftTimer.Stop();
         StopToolkit();
         UninstallKeyboardHook();
         var hwnd = new WindowInteropHelper(this).Handle;
@@ -1478,6 +1480,7 @@ public partial class MainWindow : Window
             {
                 (Key.N, false) => SessionAction.New,
                 (Key.O, false) => SessionAction.Open,
+                (Key.O, true) => SessionAction.Recent,
                 (Key.S, false) => SessionAction.Save,
                 (Key.S, true) => SessionAction.SaveAs,
                 (Key.E, false) => SessionAction.Export,

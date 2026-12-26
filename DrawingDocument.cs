@@ -7,6 +7,7 @@ internal sealed class DrawingDocument(ScriboSession session)
     private readonly PageHistory _desktop = new(session.Desktop);
     private readonly List<PageHistory> _boards = session.Boards.Select(page => new PageHistory(page)).ToList();
     private ScriboSession _saved = session;
+    private bool _recovered;
 
     public BoardMode Mode { get; private set; } = session.BoardActive ? session.BoardStyle : BoardMode.Transparent;
     public BoardMode BoardStyle { get; private set; } = session.BoardStyle;
@@ -20,7 +21,7 @@ internal sealed class DrawingDocument(ScriboSession session)
     {
         get
         {
-            if (_desktop.DiffersFrom(_saved.Desktop) || _boards.Count != _saved.Boards.Length) return true;
+            if (_recovered || _desktop.DiffersFrom(_saved.Desktop) || _boards.Count != _saved.Boards.Length) return true;
             for (int i = 0; i < _boards.Count; i++)
                 if (_boards[i].DiffersFrom(_saved.Boards[i])) return true;
             return (BoardStyle != _saved.BoardStyle || Layout != _saved.Layout) &&
@@ -28,9 +29,11 @@ internal sealed class DrawingDocument(ScriboSession session)
         }
     }
 
-    public ScriboSession Snapshot()
+    public ScriboSession Snapshot(CanvasPage? edit = null)
     {
-        var data = new ScriboSession(1, _desktop.Snapshot(), [.. _boards.Select(page => page.Snapshot())],
+        CanvasPage Capture(PageHistory page) => edit != null && ReferenceEquals(page, Active)
+            ? page.Snapshot().ReplaceContents(page.LayerIndex, edit) : page.Snapshot();
+        var data = new ScriboSession(1, Capture(_desktop), [.. _boards.Select(Capture)],
             PageIndex, Mode != BoardMode.Transparent, BoardStyle, Layout);
         return data.WithFormatVersion();
     }
@@ -68,7 +71,13 @@ internal sealed class DrawingDocument(ScriboSession session)
         return GoTo(Math.Min(index, _boards.Count - 1));
     }
 
-    public void MarkSaved(ScriboSession saved) => _saved = saved;
+    public void MarkRecovered() => _recovered = true;
+
+    public void MarkSaved(ScriboSession saved)
+    {
+        _recovered = false;
+        _saved = saved;
+    }
 
     public void SetMode(BoardMode mode)
     {

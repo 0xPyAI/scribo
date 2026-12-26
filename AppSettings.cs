@@ -58,6 +58,8 @@ public class AppSettings
     public bool IsVerticalOrientation { get; set; } = false;
     public bool MinimizeToTray { get; set; } = true;
     public bool ShowNotification { get; set; } = true;
+    public bool AutoRecover { get; set; } = true;
+    public bool RememberSessions { get; set; } = true;
 
     // Presentation Aids
     public bool KeystrokesEnabled { get; set; } = false;

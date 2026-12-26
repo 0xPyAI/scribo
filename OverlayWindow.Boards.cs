@@ -289,4 +289,15 @@ public partial class OverlayWindow
         var scale = Math.Min(width / size.Width, 124 / size.Height);
         return CanvasVisuals.Render(_document.BoardAt(index), BoardBrush(LastBoardStyle), size, new DpiScale(scale, scale));
     }
+
+    internal BitmapSource RecentThumbnail(ScriboSession session)
+    {
+        bool board = session.BoardActive || session.Desktop.IsEmpty;
+        var page = board ? session.Boards[session.PageIndex] : session.Desktop;
+        var size = new Size(ActualWidth > 0 ? ActualWidth : 1280, ActualHeight > 0 ? ActualHeight : 720);
+        if (board && session.Layout != BoardSplitMode.Full) size.Width /= 2;
+        var scale = Math.Min(192 / size.Width, 112 / size.Height);
+        return CanvasVisuals.Render(page, board ? BoardBrush(session.BoardStyle) : Brushes.SlateGray,
+            size, new DpiScale(scale, scale));
+    }
 }

@@ -15,7 +15,7 @@ public partial class MainWindow
     private bool _fileBusy;
     private bool _closingConfirmed;
 
-    private enum SessionAction { New, Open, Save, SaveAs, Export, CopyScreenshot, SaveScreenshot, QuickSave, Exit }
+    private enum SessionAction { New, Open, Recent, Save, SaveAs, Export, CopyScreenshot, SaveScreenshot, QuickSave, Exit }
 
     internal static string? DroppedSession(IDataObject data) =>
         data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] { Length: 1 } files &&
@@ -60,6 +60,7 @@ public partial class MainWindow
         string name = Path.GetFileName(_sessionPath) ?? "Untitled session";
         string pages = count == 1 ? "1 board page" : $"{count} board pages";
         string status = changed ? "Unsaved changes" : _sessionPath == null ? "Desktop" : "Saved";
+        if (_draftError != null) status = "Recovery unavailable";
         Title = $"{(changed ? "*" : "")}{name} — Scribo";
         sessionName.Text = name;
         sessionName.ToolTip = _sessionPath;
@@ -75,10 +76,25 @@ public partial class MainWindow
     {
         if (_fileBusy || _toolBusy || _overlayWindow == null || _draggingSize) return;
         _fileBusy = true;
+        bool replacing = action is SessionAction.New or SessionAction.Open or SessionAction.Exit or SessionAction.Recent;
         try
         {
             CloseAllPopupsImmediately();
             _overlayWindow.CommitActiveText();
+            if (replacing)
+            {
+                toolbarPanel.IsEnabled = false;
+                _overlayWindow.IsEnabled = false;
+            }
+            Guid? recovery = null;
+            if (action == SessionAction.Recent)
+            {
+                bool recovering = _settings.AutoRecover;
+                (path, recovery) = ShowLibrary();
+                if (recovering && !_settings.AutoRecover && _journal.Active.HasValue) await FinishDraftAsync();
+                if (path == null) return;
+                action = SessionAction.Open;
+            }
             if (action is SessionAction.Save or SessionAction.SaveAs)
             {
                 await SaveSessionAsync(action == SessionAction.SaveAs);
@@ -115,18 +131,22 @@ public partial class MainWindow
             if (action == SessionAction.Exit)
             {
                 _closingConfirmed = true;
+                await FinishDraftAsync();
                 _ = Dispatcher.BeginInvoke(Close);
                 return;
             }
 
             // Read and validate the entire replacement before changing any live canvases.
             var session = path == null ? ScriboSession.Empty : await WithBusyUi(() => SessionFile.Read(path));
-            _overlayWindow.LoadSession(session);
-            _sessionPath = path;
+            _overlayWindow.LoadSession(session, recovered: recovery != null);
+            _sessionPath = recovery == null ? path : null;
             eyeIcon.Opacity = 1;
             SwitchToCursorMode();
             UpdateBoardUi(_overlayWindow.CurrentBoardMode);
             UpdateSessionStatus();
+            await FinishDraftAsync();
+            if (recovery is Guid id) _journal.Adopt(id);
+            else if (path != null) await RememberAsync(path, session);
         }
         catch (Exception ex)
         {
@@ -136,6 +156,11 @@ public partial class MainWindow
         }
         finally
         {
+            if (replacing)
+            {
+                toolbarPanel.IsEnabled = true;
+                _overlayWindow.IsEnabled = true;
+            }
             _fileBusy = false;
         }
     }
@@ -158,10 +183,14 @@ public partial class MainWindow
 
         if (!path.EndsWith(".scribo", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Choose a file with the .scribo extension.");
+        if (_library.IsDraft(path))
+            throw new InvalidDataException("Choose a location outside the recovery folder.");
         var session = _overlayWindow!.CaptureSession();
         await WithBusyUi(() => SessionFile.Write(path, session));
         _sessionPath = path;
         _overlayWindow.MarkSessionSaved(session);
+        await FinishDraftAsync();
+        await RememberAsync(path, session);
         return true;
     }
 
@@ -258,8 +287,10 @@ public partial class MainWindow
 
     private async Task<T> WithBusyUi<T>(Func<T> work)
     {
+        bool toolbarEnabled = toolbarPanel.IsEnabled;
+        bool overlayEnabled = _overlayWindow!.IsEnabled;
         toolbarPanel.IsEnabled = false;
-        _overlayWindow!.IsEnabled = false;
+        _overlayWindow.IsEnabled = false;
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
@@ -268,8 +299,8 @@ public partial class MainWindow
         finally
         {
             Mouse.OverrideCursor = null;
-            _overlayWindow.IsEnabled = true;
-            toolbarPanel.IsEnabled = true;
+            _overlayWindow.IsEnabled = overlayEnabled;
+            toolbarPanel.IsEnabled = toolbarEnabled;
         }
     }
 }

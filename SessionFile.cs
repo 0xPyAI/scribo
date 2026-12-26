@@ -13,6 +13,9 @@ internal sealed record ScriboSession(int Version, CanvasPage Desktop, ImmutableA
     public static ScriboSession Empty { get; } = new(1, CanvasPage.Empty, [CanvasPage.Empty],
         0, false, BoardMode.Whiteboard, BoardSplitMode.Full);
 
+    internal bool SameSnapshot(ScriboSession? other) => other != null &&
+        (this with { Boards = other.Boards }) == other && Boards.SequenceEqual(other.Boards);
+
     internal ScriboSession WithFormatVersion() => this with
     {
         Version = Boards.Prepend(Desktop).Any(page => page.View != null || page.Layers != null ||

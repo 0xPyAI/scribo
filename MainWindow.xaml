@@ -1871,6 +1871,17 @@
                                                        FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         </DockPanel>
                                     </Button>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Tag="Recent" Click="SessionAction_Click"
+                                            AutomationProperties.Name="Recent sessions and recovery" ToolTip="Recent sessions and recovery options">
+                                        <DockPanel>
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE81C;" FontSize="15" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource PopupIconStroke}" Margin="0,0,10,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+Shift+O" FontSize="11" Foreground="{DynamicResource PopupSubtextFg}"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Recent &amp; recovery" FontSize="12" Foreground="{DynamicResource PopupTextFg}"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Button>
                                     <Button Style="{StaticResource ShapeMenuItemStyle}" Tag="Save" Click="SessionAction_Click"
                                             AutomationProperties.Name="Save session" ToolTip="Save desktop annotations and all board pages">
                                         <DockPanel>

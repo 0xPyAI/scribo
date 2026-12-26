@@ -18,6 +18,7 @@ app.log
 *.userprefs
 settings.json
 settings.json.tmp
+ScriboData/
 screen_test.png
 
 ## Visual Studio & JetBrains & VS Code
