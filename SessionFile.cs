@@ -1,0 +1,133 @@
+using System.Collections.Immutable;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using static Scribo.OverlayWindow;
+
+namespace Scribo;
+
+internal sealed record ScriboSession(int Version, CanvasPage Desktop, ImmutableArray<CanvasPage> Boards,
+    int PageIndex, bool BoardActive, BoardMode BoardStyle, BoardSplitMode Layout)
+{
+    public const int CurrentVersion = 1;
+    public static ScriboSession Empty { get; } = new(CurrentVersion, CanvasPage.Empty, [CanvasPage.Empty],
+        0, false, BoardMode.Whiteboard, BoardSplitMode.Full);
+}
+
+internal static class SessionFile
+{
+    internal const int MaxBytes = 64 * 1024 * 1024;
+    internal const int MaxBoards = 500;
+    private const int MaxItems = 50_000;
+    private const int MaxPoints = 1_000_000;
+    internal const int MaxTextLength = 100_000;
+    private const int MaxCoordinate = 1_000_000;
+
+    // Deserialize only data. Never load XAML, a font URI, or an arbitrary CLR type from a file.
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        MaxDepth = 16,
+        Converters = { new JsonStringEnumConverter<BoardMode>(), new JsonStringEnumConverter<BoardSplitMode>() }
+    };
+
+    public static ScriboSession Read(string path)
+    {
+        using var input = File.OpenRead(path);
+        CheckSize(input);
+        try
+        {
+            var data = JsonSerializer.Deserialize<ScriboSession>(input, Options)
+                ?? throw new InvalidDataException("The session is empty.");
+            Validate(data);
+            return data;
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            throw new InvalidDataException("This is not a valid Scribo session.", ex);
+        }
+    }
+
+    public static void Write(string path, ScriboSession data)
+    {
+        Validate(data);
+        AtomicFile.Write(path, stream =>
+        {
+            JsonSerializer.Serialize(stream, data, Options);
+            CheckSize(stream);
+        });
+    }
+
+    private static void CheckSize(Stream stream)
+    {
+        if (stream.Length > MaxBytes)
+            throw new InvalidDataException("Scribo sessions are limited to 64 MB.");
+    }
+
+    private static void Validate(ScriboSession data)
+    {
+        if (data.Version != ScriboSession.CurrentVersion)
+            throw new InvalidDataException($"Unsupported Scribo session version {data.Version}.");
+        if (data.Boards.IsDefaultOrEmpty || data.Boards.Length > MaxBoards ||
+            data.PageIndex < 0 || data.PageIndex >= data.Boards.Length ||
+            !Enum.IsDefined(data.BoardStyle) || data.BoardStyle == BoardMode.Transparent || !Enum.IsDefined(data.Layout))
+            throw new InvalidDataException("Invalid board layout or page number.");
+
+        int items = 0, points = 0;
+        foreach (var page in data.Boards.Prepend(data.Desktop))
+        {
+            if (page == null || page.NextBadge is < 1 or > 1_000_000)
+                throw new InvalidDataException("Invalid page or badge number.");
+            items += page.Strokes.Count + page.Items.Count;
+            if (items > MaxItems)
+                throw new InvalidDataException("A session can contain up to 50,000 annotations.");
+
+            foreach (var stroke in page.Strokes)
+            {
+                if (stroke == null || stroke.Points.IsDefaultOrEmpty ||
+                    stroke.Width is not (>= 0.01 and <= 1000) || stroke.Height is not (>= 0.01 and <= 1000))
+                    throw new InvalidDataException("Invalid ink stroke.");
+                points += stroke.Points.Length;
+                if (points > MaxPoints)
+                    throw new InvalidDataException("A session can contain up to one million ink points.");
+                foreach (var p in stroke.Points)
+                {
+                    if (!Coordinate(p.X) || !Coordinate(p.Y) || p.Pressure is not (>= 0 and <= 1))
+                        throw new InvalidDataException("Invalid ink point.");
+                }
+            }
+
+            foreach (var item in page.Items)
+            {
+                if (item == null || !ValidItem(item))
+                    throw new InvalidDataException("Invalid text, badge, or filled shape.");
+            }
+        }
+    }
+
+    private static bool Coordinate(double value) => Math.Abs(value) <= MaxCoordinate;
+
+    private static bool ValidItem(CanvasItem item)
+    {
+        var bounds = item.Bounds;
+        if (!Coordinate(bounds.Left) || !Coordinate(bounds.Top) ||
+            bounds.Width is not (null or >= 0 and <= MaxCoordinate) ||
+            bounds.Height is not (null or >= 0 and <= MaxCoordinate)) return false;
+
+        return item switch
+        {
+            TextNote note => note.Text.Length is > 0 and <= MaxTextLength &&
+                note.FontSize is >= 1 and <= 1000 &&
+                note.Font is "Segoe UI" or "Arial" or "Calibri" or "Consolas" or "Comic Sans MS" or
+                    "Impact" or "Times New Roman" or "Georgia" or "Trebuchet MS" or "Verdana",
+            StepBadge badge => badge.Number is >= 1 and <= 1_000_000 &&
+                bounds.Width != null && bounds.Height != null,
+            FilledShape shape => shape.Thickness is > 0 and <= 1000 &&
+                bounds.Width != null && bounds.Height != null,
+            _ => false
+        };
+    }
+}

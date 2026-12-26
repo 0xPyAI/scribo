@@ -1,29 +1,36 @@
 @echo off
 setlocal
+pushd "%~dp0" || exit /b 1
 
-:: 1. Direct executable (in release folder or root)
-if exist "%~dp0Scribo.exe" (
-    start "" "%~dp0Scribo.exe"
-    exit /b
+:: A source checkout can also contain an older downloaded Scribo.exe.
+if exist "Scribo.csproj" (
+    dotnet --list-sdks 2>nul | findstr /r /c:"^9\." /c:"^[1-9][0-9]\." >nul
+    if not errorlevel 1 goto build
 )
 
-:: 2. Published release binary
-if exist "%~dp0bin\Release\net9.0-windows\win-x64\publish\Scribo.exe" (
-    start "" "%~dp0bin\Release\net9.0-windows\win-x64\publish\Scribo.exe"
-    exit /b
+:: Release packages work without an SDK.
+for %%F in (
+    "Scribo.exe"
+    "bin\Release\net9.0-windows\win-x64\publish\Scribo.exe"
+    "bin\Release\net9.0-windows\Scribo.exe"
+    "bin\Debug\net9.0-windows\Scribo.exe"
+) do (
+    if exist %%F (
+        start "" %%F
+        goto done
+    )
 )
+echo No Scribo build found. Install the .NET 9 SDK or download the full package.
+goto failed
 
-:: 3. Standard release build
-if exist "%~dp0bin\Release\net9.0-windows\Scribo.exe" (
-    start "" "%~dp0bin\Release\net9.0-windows\Scribo.exe"
-    exit /b
-)
+:build
+dotnet build "Scribo.csproj" --configuration Release --nologo || goto failed
+start "" "bin\Release\net9.0-windows\Scribo.exe"
 
-:: 4. Standard debug build
-if exist "%~dp0bin\Debug\net9.0-windows\Scribo.exe" (
-    start "" "%~dp0bin\Debug\net9.0-windows\Scribo.exe"
-    exit /b
-)
+:done
+popd
+exit /b 0
 
-:: 5. Fallback to compiling and running via .NET CLI
-start dotnet run
+:failed
+popd
+exit /b 1

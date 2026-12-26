@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
     private TrayHelper? _trayHelper;
     private AppSettings _settings = AppSettings.Load();
     private string _currentHotkeyName = "Alt + S";
+    private string? _registeredRestoreKey;
     private string _currentHoldKey = "Alt";
     private ToolType? _previousToolBeforeHold = null;
     private bool _isHoldingKey = false;
@@ -50,14 +52,31 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         _isInitialized = true;
+        thicknessSlider.AddHandler(Thumb.DragStartedEvent,
+            new DragStartedEventHandler((s, e) => _draggingSize = true), handledEventsToo: true);
+        thicknessSlider.AddHandler(Thumb.DragCompletedEvent,
+            new DragCompletedEventHandler((s, e) =>
+            {
+                _draggingSize = false;
+                _overlayWindow?.CommitSizeChange();
+            }), handledEventsToo: true);
         Log("MainWindow InitializeComponent complete");
 
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
         Closed += (s, e) => Log("MainWindow Closed event fired!");
-        KeyDown += MainWindow_KeyDown;
+        PreviewKeyDown += MainWindow_KeyDown;
         LocationChanged += MainWindow_LocationChanged;
         SizeChanged += MainWindow_SizeChanged;
+        IsVisibleChanged += (_, _) => UpdateRestoreHotkeys();
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized)
+                _overlayWindow?.Hide();
+            else if (IsVisible)
+                _overlayWindow?.Show();
+            UpdateRestoreHotkeys();
+        };
         Log("MainWindow constructor finished");
     }
 
@@ -72,6 +91,8 @@ public partial class MainWindow : Window
         // Create and display the fullscreen drawing overlay
         _overlayWindow = new OverlayWindow();
         _overlayWindow.Show();
+        _overlayWindow.Closing += OverlayWindow_Closing;
+        _overlayWindow.PreviewKeyDown += MainWindow_KeyDown;
         Log("OverlayWindow shown");
 
         // Make MainWindow owned by OverlayWindow at the Win32 level so it stays permanently on top in Z-order
@@ -100,10 +121,8 @@ public partial class MainWindow : Window
             SwitchToCursorMode();
         };
 
-        _overlayWindow.BoardPageChanged += (current, total) =>
-        {
-            txtBoardPage.Text = $"{current}/{total}";
-        };
+        _overlayWindow.DocumentChanged += UpdateDocumentControls;
+        UpdateDocumentControls();
 
         _overlayWindow.PenColorAutoChanged += (color) =>
         {
@@ -122,6 +141,7 @@ public partial class MainWindow : Window
             if (colorStylePopup.IsOpen) colorStylePopup.IsOpen = false;
             if (thicknessPopup.IsOpen) thicknessPopup.IsOpen = false;
             if (screenshotPopup.IsOpen) screenshotPopup.IsOpen = false;
+            if (sessionPopup.IsOpen) sessionPopup.IsOpen = false;
             if (boardPopup.IsOpen) boardPopup.IsOpen = false;
             if (textPopup != null && textPopup.IsOpen) textPopup.IsOpen = false;
         };
@@ -156,12 +176,8 @@ public partial class MainWindow : Window
         UpdateTextPreview();
 
         ApplyOrientation();
-        InstallKeyboardHook();
-
-        if (_overlayWindow != null)
-        {
-            _overlayWindow.KeyDown += (s, e) => MainWindow_KeyDown(s, e);
-        }
+        _overlayWindow.IsVisibleChanged += (_, _) => UpdateKeyboardHook();
+        UpdateKeyboardHook();
 
         UpdateTooltipsWithHotkeys();
 
@@ -179,52 +195,70 @@ public partial class MainWindow : Window
         _activateMsg = NativeMethods.RegisterWindowMessage(App.UNIQUE_ACTIVATE_MSG);
 
         // Initialize Win32 System Tray
-        _trayHelper = new TrayHelper(hwnd, $"Scribo ({_currentHotkeyName} to show)");
-
-        RegisterCurrentHotkey();
+        _trayHelper = new TrayHelper(hwnd);
     }
 
-    private void RegisterCurrentHotkey()
+    private void UpdateRestoreHotkeys()
     {
+        if (_trayHelper == null) return;
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
 
         NativeMethods.UnregisterHotKey(hwnd, HOTKEY_ID_PRIMARY);
         NativeMethods.UnregisterHotKey(hwnd, HOTKEY_ID_F8);
+        _registeredRestoreKey = null;
 
-        // Always allow F8 as secondary backup
-        NativeMethods.RegisterHotKey(hwnd, HOTKEY_ID_F8, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F8);
-
-        switch (_currentHotkeyName)
+        // A registered global hotkey consumes the shortcut in every other app.
+        if (!IsVisible || WindowState == WindowState.Minimized)
         {
-            case "Alt + S":
-                NativeMethods.RegisterHotKey(hwnd, HOTKEY_ID_PRIMARY, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_S);
-                break;
-            case "Ctrl + Shift + S":
-                NativeMethods.RegisterHotKey(hwnd, HOTKEY_ID_PRIMARY, NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_S);
-                break;
-            case "Ctrl + Alt + D":
-                NativeMethods.RegisterHotKey(hwnd, HOTKEY_ID_PRIMARY, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, 0x44 /* VK_D */);
-                break;
-            case "F8":
-                // F8 is already registered
-                break;
-        }
+            if (NativeMethods.RegisterHotKey(hwnd, HOTKEY_ID_F8, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F8))
+                _registeredRestoreKey = "F8";
 
-        // Update minimize button tooltip and tray tooltip with current hotkey
-        btnMinimize.ToolTip = $"Minimize to System Tray ({_currentHotkeyName})";
-        _trayHelper?.UpdateTip($"Scribo ({_currentHotkeyName} to show)");
+            var (modifiers, key) = _currentHotkeyName switch
+            {
+                "Alt + S" => (NativeMethods.MOD_ALT, NativeMethods.VK_S),
+                "Ctrl + Shift + S" => (NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT, NativeMethods.VK_S),
+                "Ctrl + Alt + D" => (NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT, 0x44u),
+                _ => (0u, 0u)
+            };
+            if (key != 0 && NativeMethods.RegisterHotKey(hwnd, HOTKEY_ID_PRIMARY,
+                    modifiers | NativeMethods.MOD_NOREPEAT, key))
+                _registeredRestoreKey = _currentHotkeyName;
+        }
+        _trayHelper.UpdateTip(_registeredRestoreKey == null ? "Scribo" : $"Scribo ({_registeredRestoreKey} to show)");
+    }
+
+    private void OverlayWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        // Alt+F4 on the drawing surface must take the same save/cancel path as the toolbar.
+        e.Cancel = true;
+        Dispatcher.BeginInvoke(Close);
     }
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
-        Log("MainWindow_Closing fired! Stack: " + Environment.StackTrace);
+        if (_fileBusy)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        _overlayWindow?.CommitActiveText();
+        if (!_closingConfirmed && _overlayWindow?.HasUnsavedChanges == true)
+        {
+            e.Cancel = true;
+            Dispatcher.InvokeAsync(() => RunSessionActionAsync(SessionAction.Exit));
+            return;
+        }
+
+        if (_overlayWindow != null) _overlayWindow.Closing -= OverlayWindow_Closing;
         UninstallKeyboardHook();
         var hwnd = new WindowInteropHelper(this).Handle;
         NativeMethods.UnregisterHotKey(hwnd, HOTKEY_ID_PRIMARY);
         NativeMethods.UnregisterHotKey(hwnd, HOTKEY_ID_F8);
 
         _trayHelper?.Dispose();
+        _trayHelper = null;
         _overlayWindow?.Close();
     }
 
@@ -297,7 +331,7 @@ public partial class MainWindow : Window
         menu.Items.Add(new Separator());
 
         var itemExit = new MenuItem { Header = "Exit" };
-        itemExit.Click += (s, e) => Application.Current.Shutdown();
+        itemExit.Click += (s, e) => Close();
         menu.Items.Add(itemExit);
 
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
@@ -340,6 +374,8 @@ public partial class MainWindow : Window
     private void ApplyOrientation()
     {
         var orientation = _isVertical ? Orientation.Vertical : Orientation.Horizontal;
+        toolbarFit.MaxWidth = Math.Max(100, SystemParameters.WorkArea.Width - 44);
+        toolbarFit.MaxHeight = Math.Max(100, SystemParameters.WorkArea.Height - 44);
 
         toolbarPanel.Orientation = orientation;
         toolbarPanel.HorizontalAlignment = HorizontalAlignment.Center;
@@ -357,6 +393,9 @@ public partial class MainWindow : Window
         textContainer.HorizontalAlignment = HorizontalAlignment.Center;
         if (textButtonPanel != null) textButtonPanel.Orientation = orientation;
         screenshotContainer.HorizontalAlignment = HorizontalAlignment.Center;
+        boardButtonPanel.Orientation = orientation;
+        boardPageButtons.Orientation = orientation;
+        boardPagePanel.Margin = _isVertical ? new Thickness(0, 2, 0, 0) : new Thickness(2, 0, 2, 0);
 
         // Update separators between horizontal/vertical styles
         var sepStyle = _isVertical
@@ -427,6 +466,10 @@ public partial class MainWindow : Window
             thicknessPopup.HorizontalOffset = 8;
             thicknessPopup.VerticalOffset = 0;
 
+            sessionPopup.Placement = System.Windows.Controls.Primitives.PlacementMode.Right;
+            sessionPopup.HorizontalOffset = 14;
+            sessionPopup.VerticalOffset = -4;
+
             screenshotPopup.Placement = System.Windows.Controls.Primitives.PlacementMode.Right;
             screenshotPopup.HorizontalOffset = 8;
             screenshotPopup.VerticalOffset = 0;
@@ -494,6 +537,9 @@ public partial class MainWindow : Window
             thicknessPopup.VerticalOffset = 8;
             thicknessPopup.HorizontalOffset = 0;
 
+            sessionPopup.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            sessionPopup.VerticalOffset = 14;
+
             screenshotPopup.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
             screenshotPopup.VerticalOffset = 8;
             screenshotPopup.HorizontalOffset = 0;
@@ -528,6 +574,13 @@ public partial class MainWindow : Window
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
+        // The page controls can extend an already-positioned toolbar past the work area.
+        var area = SystemParameters.WorkArea;
+        if (IsLoaded && area.Contains(new Point(Left, Top)))
+        {
+            Left = Math.Min(Left, Math.Max(area.Left, area.Right - ActualWidth));
+            Top = Math.Min(Top, Math.Max(area.Top, area.Bottom - ActualHeight));
+        }
         UpdateOverlayExclusionZone();
     }
 
@@ -573,6 +626,8 @@ public partial class MainWindow : Window
 
     public void SwitchToCursorMode()
     {
+        _isHoldingKey = false;
+        _previousToolBeforeHold = null;
         if (toolSelect != null) toolSelect.IsChecked = false;
         toolPen.IsChecked = false;
         toolHighlighter.IsChecked = false;
@@ -781,12 +836,12 @@ public partial class MainWindow : Window
 
     private void ComboFont_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        UpdateTextPreview();
+        UpdateTextPreview(apply: true);
     }
 
     private void ComboFontSize_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        UpdateTextPreview();
+        UpdateTextPreview(apply: true);
     }
 
     private void BtnFontDec_Click(object sender, RoutedEventArgs e)
@@ -811,12 +866,14 @@ public partial class MainWindow : Window
 
     private void TextStyleToggle_Click(object sender, RoutedEventArgs e)
     {
-        UpdateTextPreview();
+        UpdateTextPreview(apply: true);
     }
 
-    private void UpdateTextPreview()
+    private bool _syncingTextFormat;
+
+    private void UpdateTextPreview(bool apply = false)
     {
-        if (txtFontPreview == null) return;
+        if (_syncingTextFormat || txtFontPreview == null) return;
         var family = GetSelectedFontFamily();
         double size = GetSelectedFontSize();
         bool isBold = btnTextBold?.IsChecked == true;
@@ -831,7 +888,7 @@ public partial class MainWindow : Window
         var activeBrush = activeColorBadge?.Fill ?? Brushes.Black;
         txtFontPreview.Foreground = activeBrush;
 
-        _overlayWindow?.SetTextFormatting(family, size, isBold, isItalic, isUnderline);
+        if (apply) _overlayWindow?.SetTextFormatting(family, size, isBold, isItalic, isUnderline);
     }
 
     private FontFamily GetSelectedFontFamily()
@@ -858,6 +915,7 @@ public partial class MainWindow : Window
 
     private void OnTextFormattingChangedFromOverlay(FontFamily family, double size, bool isBold, bool isItalic, bool isUnderline)
     {
+        _syncingTextFormat = true;
         if (btnTextBold != null) btnTextBold.IsChecked = isBold;
         if (btnTextItalic != null) btnTextItalic.IsChecked = isItalic;
         if (btnTextUnderline != null) btnTextUnderline.IsChecked = isUnderline;
@@ -890,6 +948,7 @@ public partial class MainWindow : Window
             }
         }
 
+        _syncingTextFormat = false;
         UpdateTextPreview();
     }
     #endregion
@@ -961,6 +1020,7 @@ public partial class MainWindow : Window
 
     #region Stroke Thickness Popover & Slider
     private bool _isUpdatingSizeSlider = false;
+    private bool _draggingSize;
 
     private void BtnThickness_Click(object sender, RoutedEventArgs e)
     {
@@ -988,7 +1048,7 @@ public partial class MainWindow : Window
 
         double size = Math.Round(thicknessSlider.Value);
         txtThickness.Text = $"{(int)size}px";
-        _overlayWindow?.SetSize(size);
+        _overlayWindow?.SetSize(size, preview: _draggingSize);
         UpdateThicknessPreview(size);
 
         // Update presets if size matches exactly
@@ -1021,6 +1081,26 @@ public partial class MainWindow : Window
 
 
     #region Actions
+    private void UpdateDocumentControls()
+    {
+        if (_overlayWindow == null) return;
+        btnUndo.IsEnabled = _overlayWindow.CanUndo;
+        btnRedo.IsEnabled = _overlayWindow.CanRedo;
+        int current = _overlayWindow.CurrentBoardPage;
+        int total = _overlayWindow.TotalBoardPages;
+        txtBoardPage.Text = $"{current}/{total}";
+        btnPrevBoardPage.IsEnabled = current > 1;
+        btnNextBoardPage.IsEnabled = current < total || total < SessionFile.MaxBoards;
+        btnAddBoardPage.IsEnabled = total < SessionFile.MaxBoards;
+        UpdateSessionStatus();
+    }
+
+    private void ToolBadge_RightClick(object sender, MouseButtonEventArgs e)
+    {
+        _overlayWindow?.ResetStepBadgeNumber();
+        e.Handled = true;
+    }
+
     private void BtnUndo_Click(object sender, RoutedEventArgs e)
     {
         _overlayWindow?.Undo();
@@ -1052,6 +1132,7 @@ public partial class MainWindow : Window
 
     private void CloseAllPopupsImmediately()
     {
+        HidePopupHwnd(sessionPopup);
         HidePopupHwnd(screenshotPopup);
         HidePopupHwnd(shapesPopup);
         HidePopupHwnd(colorStylePopup);
@@ -1059,6 +1140,7 @@ public partial class MainWindow : Window
         HidePopupHwnd(boardPopup);
         HidePopupHwnd(textPopup);
 
+        sessionPopup.IsOpen = false;
         screenshotPopup.IsOpen = false;
         shapesPopup.IsOpen = false;
         colorStylePopup.IsOpen = false;
@@ -1083,16 +1165,8 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private void BtnCopyClipboard_Click(object sender, RoutedEventArgs e)
-    {
-        CloseAllPopupsImmediately();
-        var bmp = ScreenCaptureHelper.CaptureScreen(this);
-        if (bmp != null)
-        {
-            ScreenCaptureHelper.CopyToClipboard(bmp);
-            _trayHelper?.ShowBalloon("Screenshot Copied", "Screenshot with your drawings has been copied to the clipboard.");
-        }
-    }
+    private async void BtnCopyClipboard_Click(object sender, RoutedEventArgs e) =>
+        await RunSessionActionAsync(SessionAction.CopyScreenshot);
 
     private void BtnBoard_Click(object sender, RoutedEventArgs e)
     {
@@ -1200,7 +1274,10 @@ public partial class MainWindow : Window
         {
             if (Enum.TryParse<OverlayWindow.BoardSplitMode>(tag, out var splitMode))
             {
-                _overlayWindow?.SetBoardSplitMode(splitMode);
+                if (_overlayWindow == null) return;
+                _overlayWindow.SetBoardSplitMode(splitMode);
+                if (_overlayWindow.CurrentBoardMode == OverlayWindow.BoardMode.Transparent)
+                    SetBoardMode(_overlayWindow.LastBoardStyle);
                 boardPopup.IsOpen = false;
             }
         }
@@ -1256,19 +1333,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BtnSaveToPc_Click(object sender, RoutedEventArgs e)
-    {
-        CloseAllPopupsImmediately();
-        var bmp = ScreenCaptureHelper.CaptureScreen(this);
-        if (bmp != null)
-        {
-            bool saved = ScreenCaptureHelper.SaveToFile(bmp, this);
-            if (saved)
-            {
-                _trayHelper?.ShowBalloon("Screenshot Saved", "Screenshot with your drawings has been saved to your PC.");
-            }
-        }
-    }
+    private async void BtnSaveToPc_Click(object sender, RoutedEventArgs e) =>
+        await RunSessionActionAsync(SessionAction.SaveScreenshot);
 
     private void BtnSettings_Click(object sender, RoutedEventArgs e)
     {
@@ -1296,7 +1362,8 @@ public partial class MainWindow : Window
                 _overlayWindow.IsVanishingLaserEnabled = _isVanishingLaserEnabled;
             }
 
-            RegisterCurrentHotkey();
+            UpdateRestoreHotkeys();
+            UpdateKeyboardHook();
             SetOrientation(_settings.IsVerticalOrientation);
             UpdateTooltipsWithHotkeys();
         };
@@ -1319,7 +1386,7 @@ public partial class MainWindow : Window
         if (btnToggleEye != null) btnToggleEye.ToolTip = $"Hide / Show Drawings ({_settings.KeyToggleInk})";
         if (btnClear != null) btnClear.ToolTip = $"Clear Canvas ({_settings.KeyClear})";
         if (btnScreenshot != null) btnScreenshot.ToolTip = $"Screenshot ({_settings.KeyScreenshot}) — Copy to Clipboard or Save to PC";
-        if (btnMinimize != null) btnMinimize.ToolTip = $"Minimize to System Tray ({_currentHotkeyName})";
+        if (btnMinimize != null) btnMinimize.ToolTip = MinimizeHint;
     }
 
     private void BtnSpotlight_Click(object sender, RoutedEventArgs e)
@@ -1340,8 +1407,19 @@ public partial class MainWindow : Window
         _overlayWindow.IsShapeFilled = btnFillShape.IsChecked == true;
     }
 
+    private string MinimizeHint => _settings.MinimizeToTray
+        ? $"Minimize to system tray ({_currentHotkeyName} to restore)"
+        : "Minimize to taskbar";
+
     private void BtnMinimize_Click(object sender, RoutedEventArgs e)
     {
+        CloseAllPopupsImmediately();
+        _overlayWindow?.CommitActiveText();
+        if (!_settings.MinimizeToTray)
+        {
+            WindowState = WindowState.Minimized;
+            return;
+        }
         Visibility = Visibility.Collapsed;
         _overlayWindow?.Hide();
 
@@ -1350,13 +1428,14 @@ public partial class MainWindow : Window
         {
             _trayHelper?.ShowBalloon(
                 "Scribo Minimized",
-                $"Scribo is in the system tray. Press {_currentHotkeyName} anywhere or click the tray icon to restore.");
+                _registeredRestoreKey == null ? "Click the Scribo tray icon to restore the toolbar." :
+                $"Press {_registeredRestoreKey} or click the Scribo tray icon to restore the toolbar.");
         }
     }
 
     private void BtnClose_Click(object sender, RoutedEventArgs e)
     {
-        Application.Current.Shutdown();
+        Close();
     }
 
     private void ToggleOrSelectTool(RadioButton? rb, ToolType toolType)
@@ -1375,34 +1454,60 @@ public partial class MainWindow : Window
 
     private void MainWindow_KeyDown(object sender, KeyEventArgs e)
     {
-        // Don't intercept tool hotkeys when typing into an inline text note
-        if (_overlayWindow?.IsEditingText == true)
-        {
-            return;
-        }
-
+        if (_fileBusy || _draggingSize || _overlayWindow == null) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var modifiers = Keyboard.Modifiers;
+        bool saving = key == Key.S && (modifiers == ModifierKeys.Control ||
+            modifiers == (ModifierKeys.Control | ModifierKeys.Shift));
+        if (_overlayWindow.IsEditingText && !saving)
+            return;
 
-        if (Keyboard.Modifiers == ModifierKeys.Control && key == Key.Z)
+        if (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         {
-            _overlayWindow?.Undo();
-            e.Handled = true;
-            return;
-        }
-        else if (Keyboard.Modifiers == ModifierKeys.Control && key == Key.Y)
-        {
-            _overlayWindow?.Redo();
-            e.Handled = true;
-            return;
-        }
-        else if ((key == Key.Delete || key == Key.Back) && Keyboard.Modifiers == ModifierKeys.None)
-        {
-            if (_overlayWindow != null && _overlayWindow.DeleteSelectedStrokes())
+            bool shift = modifiers.HasFlag(ModifierKeys.Shift);
+            SessionAction? action = (key, shift) switch
+            {
+                (Key.N, false) => SessionAction.New,
+                (Key.O, false) => SessionAction.Open,
+                (Key.S, false) => SessionAction.Save,
+                (Key.S, true) => SessionAction.SaveAs,
+                (Key.E, false) => SessionAction.Export,
+                _ => null
+            };
+            if (action != null)
             {
                 e.Handled = true;
+                if (!e.IsRepeat) _ = RunSessionActionAsync(action.Value);
                 return;
             }
+
+            if (key == Key.Z && !shift) _overlayWindow.Undo();
+            else if (key == Key.Z || (key == Key.Y && !shift)) _overlayWindow.Redo();
+            else if (shift) return;
+            else if (key == Key.K) _overlayWindow.ClearCanvas();
+            else if (key == Key.PageUp) _overlayWindow.PreviousBoardPage();
+            else if (key == Key.PageDown && !e.IsRepeat) _overlayWindow.NextBoardPage();
+            else if (key == Key.Enter && !e.IsRepeat) _overlayWindow.AddBoardPage();
+            else return;
+            e.Handled = true;
+            return;
         }
+
+        // Single-key tools must not consume Ctrl+C, Ctrl+V, Alt+Tab or other modified keys.
+        if (modifiers != ModifierKeys.None) return;
+        if (key == Key.Escape)
+        {
+            CloseAllPopupsImmediately();
+            SwitchToCursorMode();
+            e.Handled = true;
+            return;
+        }
+        if (key is Key.Delete or Key.Back)
+        {
+            e.Handled = _overlayWindow.DeleteSelectedStrokes();
+            return;
+        }
+        if (e.IsRepeat) return;
 
         // Configurable tool hotkeys
         if (key == AppSettings.ParseKey(_settings.KeyPen, Key.P))
@@ -1475,7 +1580,7 @@ public partial class MainWindow : Window
             BtnToggleEye_Click(btnToggleEye, new RoutedEventArgs());
             e.Handled = true;
         }
-        else if (key == AppSettings.ParseKey(_settings.KeyClear, Key.K) || (Keyboard.Modifiers == ModifierKeys.Control && key == Key.K))
+        else if (key == AppSettings.ParseKey(_settings.KeyClear, Key.K))
         {
             _overlayWindow?.ClearCanvas();
             e.Handled = true;
@@ -1504,15 +1609,27 @@ public partial class MainWindow : Window
     #endregion
 
     #region Momentary Hold-to-Select & Keystroke Visualizer Keyboard Hook
-    private void InstallKeyboardHook()
+    private void UpdateKeyboardHook()
     {
+        if (_overlayWindow?.IsVisible != true ||
+            (!_isKeystrokeVisualizerEnabled && _currentHoldKey == "Disabled"))
+        {
+            UninstallKeyboardHook();
+            if (_isHoldingKey)
+            {
+                _isHoldingKey = false;
+                RestorePreviousTool();
+            }
+            return;
+        }
+
         if (_keyboardHookHandle != IntPtr.Zero) return;
         _keyboardHookProc = LowLevelKeyboardCallback;
         using var curProcess = System.Diagnostics.Process.GetCurrentProcess();
         using var curModule = curProcess.MainModule;
         IntPtr hMod = NativeMethods.GetModuleHandle(curModule?.ModuleName);
         _keyboardHookHandle = NativeMethods.SetWindowsHookEx(NativeMethods.WH_KEYBOARD_LL, _keyboardHookProc, hMod, 0);
-        Log($"Keyboard hook installed: handle={_keyboardHookHandle}");
+        if (_keyboardHookHandle == IntPtr.Zero) Log("Hold-to-select and shortcut visualization unavailable.");
     }
 
     private void UninstallKeyboardHook()
@@ -1576,7 +1693,8 @@ public partial class MainWindow : Window
 
     private void ProcessKeystrokeForVisualizer(uint vk)
     {
-        if (!_isKeystrokeVisualizerEnabled || _overlayWindow == null) return;
+        if (!_isKeystrokeVisualizerEnabled || _overlayWindow?.IsVisible != true ||
+            _overlayWindow.IsEditingText || _fileBusy) return;
 
         // Skip standalone modifier keys by themselves
         if (vk == 0x11 || vk == 0x12 || vk == 0x10 || vk == 0x5B || vk == 0x5C ||
@@ -1591,6 +1709,9 @@ public partial class MainWindow : Window
         bool win = (NativeMethods.GetKeyState(0x5B /* VK_LWIN */) & 0x8000) != 0 ||
                    (NativeMethods.GetKeyState(0x5C /* VK_RWIN */) & 0x8000) != 0;
 
+        // AltGr often arrives as Ctrl+Right Alt while entering characters.
+        if (ctrl && alt && (NativeMethods.GetKeyState((int)NativeMethods.VK_RMENU) & 0x8000) != 0) return;
+        if (!ShouldShowShortcut(vk, ctrl, alt, win)) return;
         string keyName = GetFriendlyKeyName(vk);
         if (string.IsNullOrEmpty(keyName)) return;
 
@@ -1603,6 +1724,10 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(() => _overlayWindow.ShowKeystrokes(keys));
     }
+
+    // Ordinary typing, including Shift+letter, must stay out of the presentation overlay.
+    internal static bool ShouldShowShortcut(uint vk, bool ctrl, bool alt, bool win) =>
+        ctrl || alt || win || vk is 0x09 or 0x1B or (>= 0x21 and <= 0x28) or (>= 0x70 and <= 0x7B);
 
     private static string GetFriendlyKeyName(uint vk)
     {
@@ -1644,7 +1769,7 @@ public partial class MainWindow : Window
     private void EnterHoldSelectMode()
     {
         if (_isHoldingKey) return;
-        if (Visibility != Visibility.Visible || _overlayWindow == null) return;
+        if (_fileBusy || !IsEnabled || _overlayWindow?.IsVisible != true || _overlayWindow.IsEditingText) return;
         if (_overlayWindow.CurrentTool == ToolType.Cursor) return; // Don't interrupt desktop pass-through
 
         _isHoldingKey = true;
@@ -1670,10 +1795,11 @@ public partial class MainWindow : Window
             onMouseUp = (s, e) =>
             {
                 _overlayWindow.PreviewMouseLeftButtonUp -= onMouseUp;
-                if (!_isHoldingKey)
+                // Let InkCanvas commit the move before restoring the drawing tool.
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
                 {
-                    RestorePreviousTool();
-                }
+                    if (!_isHoldingKey) RestorePreviousTool();
+                });
             };
             _overlayWindow.PreviewMouseLeftButtonUp += onMouseUp;
             return;

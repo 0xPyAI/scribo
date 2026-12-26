@@ -1,249 +1,85 @@
-using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
-using Microsoft.Win32;
 
 namespace Scribo;
 
-public static class ScreenCaptureHelper
+internal static class ScreenCaptureHelper
 {
-    public static BitmapSource? CaptureScreen(Window? excludeWindow = null)
+    public static BitmapSource CaptureScreen()
     {
-        bool wasVisible = false;
+        // BitBlt uses physical device pixels. WPF's SystemParameters are in logical units.
+        return CaptureRegion(
+            NativeMethods.GetSystemMetrics(NativeMethods.SM_XVIRTUALSCREEN),
+            NativeMethods.GetSystemMetrics(NativeMethods.SM_YVIRTUALSCREEN),
+            NativeMethods.GetSystemMetrics(NativeMethods.SM_CXVIRTUALSCREEN),
+            NativeMethods.GetSystemMetrics(NativeMethods.SM_CYVIRTUALSCREEN))
+            ?? throw new InvalidOperationException("Windows could not capture the screen. Please try again.");
+    }
+
+    public static BitmapSource? CaptureRegion(int x, int y, int width, int height)
+    {
+        if (width <= 0 || height <= 0) return null;
+
+        var screen = NativeMethods.GetDC(IntPtr.Zero);
+        if (screen == IntPtr.Zero) return null;
+        IntPtr memory = IntPtr.Zero, bitmap = IntPtr.Zero, previous = IntPtr.Zero;
         try
         {
-            if (excludeWindow != null && excludeWindow.IsVisible)
-            {
-                wasVisible = true;
-                excludeWindow.Visibility = Visibility.Collapsed;
-                DoEvents();
-                System.Threading.Thread.Sleep(160);
-            }
+            memory = NativeMethods.CreateCompatibleDC(screen);
+            if (memory == IntPtr.Zero) return null;
+            bitmap = NativeMethods.CreateCompatibleBitmap(screen, width, height);
+            if (bitmap == IntPtr.Zero) return null;
+            previous = NativeMethods.SelectObject(memory, bitmap);
+            if (previous == IntPtr.Zero || previous == new IntPtr(-1)) return null;
 
-            int screenLeft = (int)SystemParameters.VirtualScreenLeft;
-            int screenTop = (int)SystemParameters.VirtualScreenTop;
-            int screenWidth = (int)SystemParameters.VirtualScreenWidth;
-            int screenHeight = (int)SystemParameters.VirtualScreenHeight;
+            if (!NativeMethods.BitBlt(memory, 0, 0, width, height, screen, x, y,
+                    NativeMethods.SRCCOPY | NativeMethods.CAPTUREBLT)) return null;
+            NativeMethods.SelectObject(memory, previous);
+            previous = IntPtr.Zero;
 
-            if (screenWidth <= 0 || screenHeight <= 0) return null;
-
-            IntPtr hdcScreen = IntPtr.Zero;
-            IntPtr hdcMem = IntPtr.Zero;
-            IntPtr hBitmap = IntPtr.Zero;
-            IntPtr hOld = IntPtr.Zero;
-
-            try
-            {
-                hdcScreen = NativeMethods.GetDC(IntPtr.Zero);
-                if (hdcScreen == IntPtr.Zero) return null;
-
-                hdcMem = NativeMethods.CreateCompatibleDC(hdcScreen);
-                hBitmap = NativeMethods.CreateCompatibleBitmap(hdcScreen, screenWidth, screenHeight);
-                hOld = NativeMethods.SelectObject(hdcMem, hBitmap);
-
-                NativeMethods.BitBlt(hdcMem, 0, 0, screenWidth, screenHeight, hdcScreen, screenLeft, screenTop, NativeMethods.SRCCOPY | NativeMethods.CAPTUREBLT);
-
-                NativeMethods.SelectObject(hdcMem, hOld);
-                hOld = IntPtr.Zero;
-
-                BitmapSource source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
-                    hBitmap,
-                    IntPtr.Zero,
-                    Int32Rect.Empty,
-                    BitmapSizeOptions.FromEmptyOptions());
-
-                source.Freeze();
-                return source;
-            }
-            finally
-            {
-                if (hOld != IntPtr.Zero && hdcMem != IntPtr.Zero)
-                {
-                    NativeMethods.SelectObject(hdcMem, hOld);
-                }
-                if (hBitmap != IntPtr.Zero)
-                {
-                    NativeMethods.DeleteObject(hBitmap);
-                }
-                if (hdcMem != IntPtr.Zero)
-                {
-                    NativeMethods.DeleteDC(hdcMem);
-                }
-                if (hdcScreen != IntPtr.Zero)
-                {
-                    NativeMethods.ReleaseDC(IntPtr.Zero, hdcScreen);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.LogException("ScreenCaptureHelper.CaptureScreen", ex);
-            return null;
+            var source = Imaging.CreateBitmapSourceFromHBitmap(bitmap,
+                IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            source.Freeze();
+            return source;
         }
         finally
         {
-            if (wasVisible && excludeWindow != null)
-            {
-                excludeWindow.Visibility = Visibility.Visible;
-            }
+            if (previous != IntPtr.Zero && previous != new IntPtr(-1))
+                NativeMethods.SelectObject(memory, previous);
+            if (memory != IntPtr.Zero) NativeMethods.DeleteDC(memory);
+            if (bitmap != IntPtr.Zero) NativeMethods.DeleteObject(bitmap);
+            NativeMethods.ReleaseDC(IntPtr.Zero, screen);
         }
     }
 
-    public static BitmapSource? CaptureScreenRegion(Rect screenRect, Window? excludeWindow = null)
+    public static async Task CopyToClipboardAsync(BitmapSource bitmap)
     {
-        bool wasVisible = false;
-        try
-        {
-            if (excludeWindow != null && excludeWindow.IsVisible)
-            {
-                wasVisible = true;
-                excludeWindow.Visibility = Visibility.Collapsed;
-                DoEvents();
-                System.Threading.Thread.Sleep(100);
-            }
-
-            int x = (int)screenRect.Left;
-            int y = (int)screenRect.Top;
-            int width = (int)Math.Max(1, screenRect.Width);
-            int height = (int)Math.Max(1, screenRect.Height);
-
-            IntPtr hdcScreen = IntPtr.Zero;
-            IntPtr hdcMem = IntPtr.Zero;
-            IntPtr hBitmap = IntPtr.Zero;
-            IntPtr hOld = IntPtr.Zero;
-
-            try
-            {
-                hdcScreen = NativeMethods.GetDC(IntPtr.Zero);
-                if (hdcScreen == IntPtr.Zero) return null;
-
-                hdcMem = NativeMethods.CreateCompatibleDC(hdcScreen);
-                hBitmap = NativeMethods.CreateCompatibleBitmap(hdcScreen, width, height);
-                hOld = NativeMethods.SelectObject(hdcMem, hBitmap);
-
-                NativeMethods.BitBlt(hdcMem, 0, 0, width, height, hdcScreen, x, y, NativeMethods.SRCCOPY | NativeMethods.CAPTUREBLT);
-
-                NativeMethods.SelectObject(hdcMem, hOld);
-                hOld = IntPtr.Zero;
-
-                BitmapSource source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
-                    hBitmap,
-                    IntPtr.Zero,
-                    Int32Rect.Empty,
-                    BitmapSizeOptions.FromEmptyOptions());
-
-                source.Freeze();
-                return source;
-            }
-            finally
-            {
-                if (hOld != IntPtr.Zero && hdcMem != IntPtr.Zero)
-                {
-                    NativeMethods.SelectObject(hdcMem, hOld);
-                }
-                if (hBitmap != IntPtr.Zero)
-                {
-                    NativeMethods.DeleteObject(hBitmap);
-                }
-                if (hdcMem != IntPtr.Zero)
-                {
-                    NativeMethods.DeleteDC(hdcMem);
-                }
-                if (hdcScreen != IntPtr.Zero)
-                {
-                    NativeMethods.ReleaseDC(IntPtr.Zero, hdcScreen);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.LogException("ScreenCaptureHelper.CaptureScreenRegion", ex);
-            return null;
-        }
-        finally
-        {
-            if (wasVisible && excludeWindow != null)
-            {
-                excludeWindow.Visibility = Visibility.Visible;
-            }
-        }
-    }
-
-    public static void CopyToClipboard(BitmapSource bitmap)
-    {
-        for (int i = 0; i < 5; i++)
+        for (int attempt = 1; ; attempt++)
         {
             try
             {
                 Clipboard.SetImage(bitmap);
                 return;
             }
-            catch (System.Runtime.InteropServices.ExternalException)
+            catch (ExternalException) when (attempt < 5)
             {
-                System.Threading.Thread.Sleep(50);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogException("ScreenCaptureHelper.CopyToClipboard", ex);
+                await Task.Delay(50);
             }
         }
     }
 
-    public static bool SaveToFile(BitmapSource bitmap, Window owner)
+    internal static void SaveImage(BitmapSource bitmap, string path)
     {
-        try
+        BitmapEncoder encoder = Path.GetExtension(path).ToLowerInvariant() switch
         {
-            var sfd = new SaveFileDialog
-            {
-                Title = "Save Screenshot to PC",
-                Filter = "PNG Image (*.png)|*.png|JPEG Image (*.jpg)|*.jpg",
-                DefaultExt = ".png",
-                FileName = $"Scribo_{DateTime.Now:yyyyMMdd_HHmmss}.png",
-                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)
-            };
-
-            if (sfd.ShowDialog(owner) == true)
-            {
-                using var stream = new FileStream(sfd.FileName, FileMode.Create);
-                BitmapEncoder encoder;
-                if (sfd.FileName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || sfd.FileName.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
-                {
-                    encoder = new JpegBitmapEncoder { QualityLevel = 95 };
-                }
-                else
-                {
-                    encoder = new PngBitmapEncoder();
-                }
-
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                encoder.Save(stream);
-                return true;
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.LogException("ScreenCaptureHelper.SaveToFile", ex);
-        }
-
-        return false;
-    }
-
-    private static void DoEvents()
-    {
-        try
-        {
-            var frame = new DispatcherFrame();
-            Dispatcher.CurrentDispatcher.BeginInvoke(
-                DispatcherPriority.Render,
-                new DispatcherOperationCallback(f =>
-                {
-                    ((DispatcherFrame)f).Continue = false;
-                    return null;
-                }), frame);
-            Dispatcher.PushFrame(frame);
-        }
-        catch { }
+            ".jpg" or ".jpeg" => new JpegBitmapEncoder { QualityLevel = 95 },
+            ".png" => new PngBitmapEncoder(),
+            _ => throw new InvalidDataException("Choose a PNG or JPEG image file.")
+        };
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        AtomicFile.Write(path, encoder.Save);
     }
 }

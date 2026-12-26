@@ -1,0 +1,245 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace Scribo;
+
+public partial class MainWindow
+{
+    private const string SessionFilter = "Scribo session (*.scribo)|*.scribo";
+    private string? _sessionPath;
+    private bool _fileBusy;
+    private bool _closingConfirmed;
+
+    private enum SessionAction { New, Open, Save, SaveAs, Export, CopyScreenshot, SaveScreenshot, Exit }
+
+    internal static string? DroppedSession(IDataObject data) =>
+        data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] { Length: 1 } files &&
+        files[0].EndsWith(".scribo", StringComparison.OrdinalIgnoreCase) ? files[0] : null;
+
+    private void Session_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = !_fileBusy && DroppedSession(e.Data) != null
+            ? e.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void Session_Drop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (DroppedSession(e.Data) is string path)
+            await RunSessionActionAsync(SessionAction.Open, path);
+    }
+
+    private void BtnSession_Click(object sender, RoutedEventArgs e)
+    {
+        CloseAllPopupsImmediately();
+        if (!_isVertical)
+            sessionPopup.HorizontalOffset = (btnSession.ActualWidth - sessionPopupBorder.Width) / 2 -
+                sessionPopupBorder.Margin.Left;
+        sessionPopup.IsOpen = true;
+    }
+
+    private async void SessionAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag } && Enum.TryParse<SessionAction>(tag, out var action))
+            await RunSessionActionAsync(action);
+    }
+
+    private void UpdateSessionStatus()
+    {
+        if (_overlayWindow == null) return;
+        bool changed = _overlayWindow.HasUnsavedChanges;
+        int count = _overlayWindow.TotalBoardPages;
+        string name = Path.GetFileName(_sessionPath) ?? "Untitled session";
+        string pages = count == 1 ? "1 board page" : $"{count} board pages";
+        string status = changed ? "Unsaved changes" : _sessionPath == null ? "Desktop" : "Saved";
+        Title = $"{(changed ? "*" : "")}{name} — Scribo";
+        sessionName.Text = name;
+        sessionName.ToolTip = _sessionPath;
+        sessionStatus.Text = $"{status}  ·  {pages}";
+        unsavedDot.Visibility = changed ? Visibility.Visible : Visibility.Collapsed;
+        btnSession.ToolTip = $"{name} ({status})\nNew, open, save (Ctrl+S), or export a drawing";
+        exportHint.Text = _overlayWindow.CurrentBoardMode == OverlayWindow.BoardMode.Transparent
+            ? "Transparent PNG without the desktop"
+            : $"Board page {_overlayWindow.CurrentBoardPage} as PNG without the desktop";
+    }
+
+    private async Task RunSessionActionAsync(SessionAction action, string? path = null)
+    {
+        if (_fileBusy || _overlayWindow == null || _draggingSize) return;
+        _fileBusy = true;
+        try
+        {
+            CloseAllPopupsImmediately();
+            _overlayWindow.CommitActiveText();
+            if (action is SessionAction.Save or SessionAction.SaveAs)
+            {
+                await SaveSessionAsync(action == SessionAction.SaveAs);
+                return;
+            }
+            if (action == SessionAction.Export)
+            {
+                await ExportDrawingAsync();
+                return;
+            }
+            if (action is SessionAction.CopyScreenshot or SessionAction.SaveScreenshot)
+            {
+                await ScreenshotAsync(action == SessionAction.CopyScreenshot);
+                return;
+            }
+
+            if (action == SessionAction.Open && path == null)
+            {
+                var dialog = new OpenFileDialog { Title = "Open Scribo session", Filter = SessionFilter };
+                if (dialog.ShowDialog(this) != true) return;
+                path = dialog.FileName;
+            }
+
+            if (_overlayWindow.HasUnsavedChanges)
+            {
+                if (!IsVisible || WindowState == WindowState.Minimized) RestoreWindow();
+                var choice = MessageBox.Show(this,
+                    $"Save changes to {sessionName.Text}?\n\nThis includes desktop annotations and all board pages.",
+                    "Scribo", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
+                if (choice == MessageBoxResult.Cancel) return;
+                if (choice == MessageBoxResult.Yes && !await SaveSessionAsync(saveAs: false)) return;
+            }
+
+            if (action == SessionAction.Exit)
+            {
+                _closingConfirmed = true;
+                _ = Dispatcher.BeginInvoke(Close);
+                return;
+            }
+
+            // Read and validate the entire replacement before changing any live canvases.
+            var session = path == null ? ScriboSession.Empty : await WithBusyUi(() => SessionFile.Read(path));
+            _overlayWindow.LoadSession(session);
+            _sessionPath = path;
+            eyeIcon.Opacity = 1;
+            SwitchToCursorMode();
+            UpdateBoardUi(_overlayWindow.CurrentBoardMode);
+            UpdateSessionStatus();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("Session file", ex);
+            MessageBox.Show(this, ex.Message, "Scribo could not complete the file operation",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _fileBusy = false;
+        }
+    }
+
+    private async Task<bool> SaveSessionAsync(bool saveAs)
+    {
+        string? path = _sessionPath;
+        if (path == null || saveAs)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "Save Scribo session",
+                Filter = SessionFilter,
+                DefaultExt = ".scribo",
+                FileName = path == null ? $"Scribo_{DateTime.Now:yyyyMMdd_HHmmss}.scribo" : Path.GetFileName(path)
+            };
+            if (dialog.ShowDialog(this) != true) return false;
+            path = dialog.FileName;
+        }
+
+        if (!path.EndsWith(".scribo", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Choose a file with the .scribo extension.");
+        var session = _overlayWindow!.CaptureSession();
+        await WithBusyUi(() => SessionFile.Write(path, session));
+        _sessionPath = path;
+        _overlayWindow.MarkSessionSaved(session);
+        return true;
+    }
+
+    private async Task ExportDrawingAsync()
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export drawing without desktop",
+            Filter = "PNG image (*.png)|*.png",
+            DefaultExt = ".png",
+            FileName = $"Drawing_{DateTime.Now:yyyyMMdd_HHmmss}.png"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        string path = dialog.FileName;
+        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Choose a file with the .png extension.");
+        var image = _overlayWindow!.RenderDrawing();
+        await WithBusyUi(() => ScreenCaptureHelper.SaveImage(image, path));
+        if (_settings.ShowNotification)
+            _trayHelper?.ShowBalloon("Drawing exported", "Saved the current canvas without capturing the desktop.");
+    }
+
+    private async Task ScreenshotAsync(bool copy)
+    {
+        BitmapSource image;
+        double previousOpacity = Opacity;
+        try
+        {
+            // Restore the ink under the toolbar, then let WPF and the compositor present the frame.
+            _overlayWindow!.SetExclusionZone(Rect.Empty);
+            Opacity = 0;
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            NativeMethods.DwmFlush();
+            image = ScreenCaptureHelper.CaptureScreen();
+        }
+        finally
+        {
+            Opacity = previousOpacity;
+            UpdateOverlayExclusionZone();
+        }
+
+        if (copy)
+        {
+            await ScreenCaptureHelper.CopyToClipboardAsync(image);
+            if (_settings.ShowNotification)
+                _trayHelper?.ShowBalloon("Screenshot copied", "Your screenshot is ready to paste.");
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Save screenshot",
+            Filter = "PNG image (*.png)|*.png|JPEG image (*.jpg, *.jpeg)|*.jpg;*.jpeg",
+            DefaultExt = ".png",
+            FileName = $"Scribo_{DateTime.Now:yyyyMMdd_HHmmss}",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        string path = dialog.FileName;
+        await WithBusyUi(() => ScreenCaptureHelper.SaveImage(image, path));
+        if (_settings.ShowNotification)
+            _trayHelper?.ShowBalloon("Screenshot saved", "Your screenshot has been saved to your PC.");
+    }
+
+    private Task WithBusyUi(Action work) => WithBusyUi(() => { work(); return true; });
+
+    private async Task<T> WithBusyUi<T>(Func<T> work)
+    {
+        toolbarPanel.IsEnabled = false;
+        _overlayWindow!.IsEnabled = false;
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            return await Task.Run(work);
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+            _overlayWindow.IsEnabled = true;
+            toolbarPanel.IsEnabled = true;
+        }
+    }
+}

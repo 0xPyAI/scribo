@@ -7,6 +7,9 @@
         AllowsTransparency="True"
         Background="Transparent"
         Topmost="True"
+        AllowDrop="True"
+        PreviewDragOver="Session_DragOver"
+        PreviewDrop="Session_Drop"
         ShowInTaskbar="True"
         SizeToContent="WidthAndHeight"
         ResizeMode="NoResize"
@@ -128,6 +131,10 @@
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="border" Property="Opacity" Value="0.38"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource ToolBtnHoverBg}"/>
                                 <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ToolBtnHoverBorder}"/>
@@ -858,7 +865,7 @@
     </Window.Resources>
 
     <!-- Outer Container with Hard 2D Shadow padding -->
-    <Grid Margin="18">
+    <Viewbox x:Name="toolbarFit" Margin="12" StretchDirection="DownOnly">
         <Border x:Name="toolbarBorder"
                 Background="{DynamicResource ToolbarBg}"
                 BorderBrush="{DynamicResource ToolbarBorder}"
@@ -1129,6 +1136,7 @@
 
                     <!-- Numbered Step Badge -->
                     <RadioButton x:Name="toolBadge"
+                                 MouseRightButtonUp="ToolBadge_RightClick"
                                  GroupName="DrawingTools"
                                  Style="{StaticResource ToolRadioButtonStyle}"
                                  PreviewMouseLeftButtonDown="Tool_PreviewMouseLeftButtonDown"
@@ -1483,13 +1491,15 @@
                 <!-- Actions (Undo, Redo, Clear, Toggle Visibility, Snapshot) -->
                 <StackPanel x:Name="actionsPanel" Orientation="Horizontal">
                     <!-- Undo -->
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Click="BtnUndo_Click" ToolTip="Undo (Ctrl+Z)">
+                    <Button x:Name="btnUndo" Style="{StaticResource ToolbarButtonStyle}" Click="BtnUndo_Click"
+                            AutomationProperties.Name="Undo" ToolTip="Undo (Ctrl+Z)" IsEnabled="False">
                         <Path Data="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"
                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="14" Height="14" Stretch="Uniform"/>
                     </Button>
 
                     <!-- Redo -->
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Click="BtnRedo_Click" ToolTip="Redo (Ctrl+Y)">
+                    <Button x:Name="btnRedo" Style="{StaticResource ToolbarButtonStyle}" Click="BtnRedo_Click"
+                            AutomationProperties.Name="Redo" ToolTip="Redo (Ctrl+Y or Ctrl+Shift+Z)" IsEnabled="False">
                         <Path Data="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"
                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="14" Height="14" Stretch="Uniform"/>
                     </Button>
@@ -1508,7 +1518,7 @@
 
                     <!-- Board Mode Container with Split Button, Pagination & Flyout -->
                     <Grid x:Name="boardContainer" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel x:Name="boardButtonPanel" Orientation="Horizontal" VerticalAlignment="Center">
                             <!-- Main Board Toggle Button -->
                             <Button x:Name="btnBoard"
                                     Style="{StaticResource ToolbarButtonStyle}"
@@ -1553,12 +1563,12 @@
                                     Padding="2,1"
                                     Margin="2,0,2,0"
                                     VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel x:Name="boardPageButtons" Orientation="Horizontal" VerticalAlignment="Center">
                                     <!-- Prev Page Button -->
                                     <Button x:Name="btnPrevBoardPage"
                                             Style="{StaticResource ToolbarButtonStyle}"
                                             Click="BtnPrevBoardPage_Click"
-                                            ToolTip="Previous Board Page"
+                                            ToolTip="Previous page (Ctrl+Page Up)"
                                             Width="20" Height="22" Padding="2">
                                         <Path Data="M14 6L8 12L14 18"
                                               Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -1587,7 +1597,7 @@
                                     <Button x:Name="btnNextBoardPage"
                                             Style="{StaticResource ToolbarButtonStyle}"
                                             Click="BtnNextBoardPage_Click"
-                                            ToolTip="Next Board Page"
+                                            ToolTip="Next page (Ctrl+Page Down)"
                                             Width="20" Height="22" Padding="2">
                                         <Path Data="M10 6L16 12L10 18"
                                               Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -1599,7 +1609,7 @@
                                     <Button x:Name="btnAddBoardPage"
                                             Style="{StaticResource ToolbarButtonStyle}"
                                             Click="BtnAddBoardPage_Click"
-                                            ToolTip="Add New Blank Board Page"
+                                            ToolTip="Insert blank page (Ctrl+Enter)"
                                             Width="20" Height="22" Padding="2"
                                             Margin="1,0,0,0">
                                         <Path Data="M12 5v14M5 12h14"
@@ -1776,6 +1786,106 @@
                               Width="14" Height="14" Stretch="Uniform"/>
                     </ToggleButton>
 
+                    <!-- Editable sessions and canvas-only export -->
+                    <Grid x:Name="sessionContainer" VerticalAlignment="Center">
+                        <Button x:Name="btnSession" Style="{StaticResource ToolbarButtonStyle}"
+                                Click="BtnSession_Click" AutomationProperties.Name="Sessions and export"
+                                ToolTip="Sessions — New, open, save, or export a drawing">
+                            <Grid Width="16" Height="16">
+                                <Path Data="M2 6Q2 4 4 4H9L11 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z M2 10H22" Fill="#FDE047"
+                                      Stroke="{DynamicResource ToolBtnFg}" StrokeThickness="1.5"
+                                      StrokeLineJoin="Round" Stretch="Uniform" VerticalAlignment="Center"/>
+                                <Ellipse x:Name="unsavedDot" Width="9" Height="9" Fill="#4F46E5" Stroke="White"
+                                         StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                         Margin="0,-3,-3,0" Visibility="Collapsed"/>
+                            </Grid>
+                        </Button>
+                        <Popup x:Name="sessionPopup" PlacementTarget="{Binding ElementName=btnSession}"
+                               Placement="Bottom" AllowsTransparency="True" StaysOpen="False" VerticalOffset="14">
+                            <Border x:Name="sessionPopupBorder" Background="{DynamicResource PopupBg}"
+                                    BorderBrush="{DynamicResource PopupBorder}" BorderThickness="2"
+                                    CornerRadius="16" Padding="10" Width="268" Margin="5,4,7,7">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="0" ShadowDepth="5" Direction="315" Color="#0F172A" Opacity="0.25"/>
+                                </Border.Effect>
+                                <StackPanel>
+                                    <TextBlock x:Name="sessionName" Text="Untitled session" TextTrimming="CharacterEllipsis"
+                                               FontSize="14" FontWeight="Bold" Foreground="{DynamicResource PopupTextFg}" Margin="4,1,4,0"/>
+                                    <TextBlock x:Name="sessionStatus" Text="Desktop and 1 board page" FontSize="11"
+                                               Foreground="{DynamicResource PopupTitleFg}" Margin="4,2,4,7"/>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Tag="New" Click="SessionAction_Click"
+                                            AutomationProperties.Name="New session" ToolTip="Start with a blank desktop and board">
+                                        <DockPanel>
+                                            <Path Data="M5 2H14L19 7V22H5Z M14 2V7H19 M9 14H15 M12 11V17"
+                                                  Stroke="{DynamicResource PopupIconStroke}" StrokeThickness="1.65" StrokeLineJoin="Round"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform"
+                                                  VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+N" FontSize="11" Foreground="{DynamicResource PopupSubtextFg}"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <TextBlock Text="New session" FontSize="12" Foreground="{DynamicResource PopupTextFg}"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Tag="Open" Click="SessionAction_Click"
+                                            AutomationProperties.Name="Open session…" ToolTip="Open an editable .scribo file">
+                                        <DockPanel>
+                                            <Path Data="M2 6Q2 4 4 4H9L11 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z M2 10H22"
+                                                  Stroke="{DynamicResource PopupIconStroke}" StrokeThickness="1.65" StrokeLineJoin="Round"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform"
+                                                  VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+O" FontSize="11" Foreground="{DynamicResource PopupSubtextFg}"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Open session…" FontSize="12" Foreground="{DynamicResource PopupTextFg}"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Tag="Save" Click="SessionAction_Click"
+                                            AutomationProperties.Name="Save session" ToolTip="Save desktop annotations and all board pages">
+                                        <DockPanel>
+                                            <Path Data="M3 3H17L21 7V21H3Z M7 3V9H16V3 M7 21V14H17V21"
+                                                  Stroke="{DynamicResource PopupIconStroke}" StrokeThickness="1.65" StrokeLineJoin="Round"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform"
+                                                  VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+S" FontSize="11" Foreground="{DynamicResource PopupSubtextFg}"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Save session" FontSize="12" Foreground="{DynamicResource PopupTextFg}"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Tag="SaveAs" Click="SessionAction_Click"
+                                            AutomationProperties.Name="Save session as…" ToolTip="Save a new copy of this session">
+                                        <DockPanel>
+                                            <Path Data="M11 20H3V3H15L18 6V8 M7 3V9H14V3 M12 21L13 17L20 10L23 13L16 20Z M18 12L21 15"
+                                                  Stroke="{DynamicResource PopupIconStroke}" StrokeThickness="1.65" StrokeLineJoin="Round"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform"
+                                                  VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+Shift+S" FontSize="11" Foreground="{DynamicResource PopupSubtextFg}"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Save session as…" FontSize="12" Foreground="{DynamicResource PopupTextFg}"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Button>
+                                    <Rectangle Height="1.5" Fill="{DynamicResource SeparatorBrush}" Margin="2,7"/>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Tag="Export" Click="SessionAction_Click"
+                                            AutomationProperties.Name="Export drawing…" ToolTip="Save this canvas as a PNG without capturing your screen">
+                                        <DockPanel>
+                                            <Path Data="M3 15V21H21V15 M12 16V3 M6 9L12 3L18 9"
+                                                  Stroke="{DynamicResource PopupIconStroke}" StrokeThickness="1.65" StrokeLineJoin="Round"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform"
+                                                  VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+E" FontSize="11" Foreground="{DynamicResource PopupSubtextFg}"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Export drawing…" FontSize="12" Foreground="{DynamicResource PopupTextFg}"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Button>
+                                    <TextBlock x:Name="exportHint" Text="Transparent PNG without the desktop" FontSize="11"
+                                               Foreground="{DynamicResource PopupSubtextFg}" Margin="4,3,0,1"/>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
                     <!-- Screenshot Tool (Clipboard & Save to PC) -->
                     <Grid x:Name="screenshotContainer">
                         <Button x:Name="btnScreenshot"
@@ -1895,5 +2005,5 @@
                 </StackPanel>
             </StackPanel>
         </Border>
-    </Grid>
+    </Viewbox>
 </Window>

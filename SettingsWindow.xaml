@@ -125,7 +125,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                         <TextBlock Text="Summon Scribo" FontWeight="SemiBold" Foreground="#1E293B" FontSize="11.5"/>
-                                        <TextBlock Text="Restore toolbar from tray" Foreground="#64748B" FontSize="10"/>
+                                        <TextBlock Text="Restore when minimized" Foreground="#64748B" FontSize="10"/>
                                     </StackPanel>
                                     <ComboBox x:Name="comboHotkey"
                                               Grid.Column="1"
@@ -357,7 +357,7 @@
                         <Border x:Name="cardPresentation" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1.5" CornerRadius="10" Padding="12,9" Margin="0,0,0,10">
                             <StackPanel>
                                 <TextBlock Text="🎯 Presentation &amp; Teaching Aids" FontWeight="Bold" Foreground="#0F172A" FontSize="12" Margin="0,0,0,7"/>
-                                <CheckBox x:Name="chkKeystrokes" IsChecked="False" Content="Keystroke Visualizer (Display shortcuts on screen)" Foreground="#1E293B" FontSize="11" Margin="0,0,0,6"/>
+                                <CheckBox x:Name="chkKeystrokes" IsChecked="False" Content="Show shortcuts and navigation keys while presenting" Foreground="#1E293B" FontSize="11" Margin="0,0,0,6"/>
                                 <CheckBox x:Name="chkCursorHalo" IsChecked="False" Content="Cursor Halo &amp; Click Rings (Highlight mouse for audience)" Foreground="#1E293B" FontSize="11" Margin="0,0,0,6"/>
                                 <CheckBox x:Name="chkVanishingLaser" IsChecked="True" Content="Vanishing Laser Ink (Smoothly fade marks after 2s)" Foreground="#1E293B" FontSize="11"/>
                             </StackPanel>
@@ -368,7 +368,7 @@
                             <StackPanel>
                                 <TextBlock Text="🗕 Minimize Behavior" FontWeight="Bold" Foreground="#0F172A" FontSize="12" Margin="0,0,0,7"/>
                                 <CheckBox x:Name="chkTray" IsChecked="True" Content="Minimize to Windows System Tray" Foreground="#1E293B" FontSize="11" Margin="0,0,0,6"/>
-                                <CheckBox x:Name="chkNotify" IsChecked="True" Content="Show notification banner on minimize" Foreground="#1E293B" FontSize="11"/>
+                                <CheckBox x:Name="chkNotify" IsChecked="True" Content="Show notifications for tray, export and screenshots" Foreground="#1E293B" FontSize="11"/>
                             </StackPanel>
                         </Border>
 

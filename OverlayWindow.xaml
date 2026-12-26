@@ -9,18 +9,17 @@
         ShowInTaskbar="False"
         WindowStartupLocation="Manual">
     <Grid x:Name="overlayGrid">
-        <!-- Board Backdrop (Transparent Desktop, Whiteboard, Grid, Ruled, Dots, Greenboard, Frosted) -->
-        <Border x:Name="boardBackdrop" Background="Transparent" Visibility="Collapsed" IsHitTestVisible="False"/>
-
-        <!-- 99.6% transparent background ensures reliable WPF hit-testing when interactive -->
-        <InkCanvas x:Name="inkCanvas"
-                   Background="#01FFFFFF"
-                   PreviewMouseLeftButtonDown="InkCanvas_PreviewMouseDown"
-                   PreviewMouseMove="InkCanvas_PreviewMouseMove"
-                   PreviewMouseLeftButtonUp="InkCanvas_PreviewMouseUp"/>
-
-        <!-- Shape Preview Layer -->
-        <Canvas x:Name="shapePreviewCanvas" IsHitTestVisible="False" Background="Transparent"/>
+        <!-- Keep ink and previews in the same local coordinates on either side of a split. -->
+        <Grid x:Name="drawingSurface" ClipToBounds="True">
+            <Border x:Name="boardBackdrop" Background="Transparent" BorderBrush="#0F172A" IsHitTestVisible="False"/>
+            <InkCanvas x:Name="inkCanvas"
+                       Background="#01FFFFFF"
+                       PreviewMouseLeftButtonDown="InkCanvas_PreviewMouseDown"
+                       PreviewMouseMove="InkCanvas_PreviewMouseMove"
+                       PreviewMouseLeftButtonUp="InkCanvas_PreviewMouseUp"/>
+            <InkPresenter x:Name="laserLayer" IsHitTestVisible="False"/>
+            <Canvas x:Name="shapePreviewCanvas" IsHitTestVisible="False" Background="Transparent"/>
+        </Grid>
 
         <!-- Presentation Spotlight Layer -->
         <Canvas x:Name="spotlightCanvas" Visibility="Collapsed" IsHitTestVisible="False">

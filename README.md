@@ -6,197 +6,103 @@
 [![Architecture](https://img.shields.io/badge/Architecture-WPF%20%2F%20Win32-blue?style=flat-square)](#architecture)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](#license)
 
-**Scribo** is a high-performance, 100% native Windows desktop screen annotation, whiteboard, and presentation suite built in **C# (.NET 9) & WPF**.
+**Scribo** lets you draw over Windows apps, teach on a multi-page whiteboard and reopen your annotations later. It uses C#, WPF and Win32.
 
-<p align="center">
-  <img src="assets/toolbar-preview.png" alt="Scribo Toolbar GUI Preview" width="850"/>
-</p>
+[![Scribo showing the editable quick-start board and the open session menu](assets/session-preview.png)](assets/session-preview.png)
 
----
+## Get started
 
-## ⚡ Quick Download
+**To use editable sessions, run this source checkout** on Windows 10 or 11 with the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). From the project directory, run `dotnet run --project Scribo.csproj -c Release` or double-click `run.bat`. In a source checkout with an SDK, the launcher builds Release first, even if an older executable is present. In an extracted release package it starts the bundled executable.
 
-You don't need to install build tools or compile anything to use Scribo:
+1. Pick **Pen** (`P`) and draw. Press `Esc` to interact with the app underneath.
+2. Press `B` to switch between desktop ink and the board. Right-click the board button for paper styles and split layouts.
+3. Click the **yellow folder** or press `Ctrl+O` and open [examples/Quick-start.scribo](examples/Quick-start.scribo). You can also drag one `.scribo` file onto the toolbar.
+4. Press `S` to move an object. Press `T` and double-click a label to edit it. Use `Ctrl+Shift+S` to save your own copy.
 
-* 📦 **[Download Full Working Package (Zip)](https://github.com/0xPyAI/scribo/releases/download/v1.0.0/Scribo-v1.0.0-win-x64-Full-Package.zip)** *(Recommended — 58 MB)*  
-  Complete self-contained folder with all runtime libraries, WPF dependencies, `icon/` assets, and `run.bat` launcher. **Works out-of-the-box on any Windows 10/11 PC with zero prerequisites.** Just extract and launch!
-* 🚀 **[Download Standalone Binary (Scribo.exe)](https://github.com/0xPyAI/scribo/releases/download/v1.0.0/Scribo.exe)** *(473 KB)*  
-  For machines with [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) already installed.
-* 🏷️ **[View All Releases on GitHub](https://github.com/0xPyAI/scribo/releases/latest)**
+### Published downloads
 
----
+The [v1.0.0 full Windows x64 package](https://github.com/0xPyAI/scribo/releases/download/v1.0.0/Scribo-v1.0.0-win-x64-Full-Package.zip) includes its runtime. The [v1.0.0 standalone executable](https://github.com/0xPyAI/scribo/releases/download/v1.0.0/Scribo.exe) requires the [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0). These downloads predate editable sessions and canvas-only PNG export. See [GitHub Releases](https://github.com/0xPyAI/scribo/releases) for published builds.
 
-Designed specifically for **software demos, live coding walkthroughs, educators, and technical presenters**, Scribo combines fluid hardware-accelerated screen drawing, split-screen paper notebooks, live keystroke visualization, and focus tools into a single, cohesive utility—with zero web browser or Electron overhead.
+## Save and share
 
----
+| What you want | Where to find it | What the file contains |
+| --- | --- | --- |
+| Keep editing later | Folder → **Save session** (`Ctrl+S`) | A local `.scribo` file with desktop annotations, all board pages, positions, ink pressure, colors, fonts, badge counters, board style, layout and current page. |
+| Share just the drawing | Folder → **Export drawing** (`Ctrl+E`) | A PNG of the active canvas at display resolution. Desktop ink has a transparent background. Boards include their paper. Split mode exports the board half. |
+| Include visible apps | Camera (`C`) → **Copy to Clipboard** or **Save to PC** | A screenshot of all displays with visible annotations and effects. Save as PNG or JPEG, or paste the clipboard image into another app. |
 
-## 🌟 Key Highlights
+**Before sharing**, check which output you chose. Session files are readable JSON and can contain notes on other pages, even when drawings are hidden. Drawing export includes the page’s annotations regardless of the eye toggle. Neither option captures desktop pixels, the toolbar, selection handles or vanishing laser trails. A screenshot can include private information on any display.
 
-* **100% Native & Hardware-Accelerated:** Powered directly by Windows Presentation Foundation (`InkCanvas`) and Win32 Desktop Window Manager (DWM). Sub-millisecond latency with smooth Bézier curve interpolation.
-* **Modern Neo-Pop Design:** Eye-catching 2D Neo-Pop cartoon aesthetic featuring high-contrast borders, springy micro-animations, clear vector glyphs, and collapsible tool groups.
-* **Dual Dock Orientation:** Seamlessly switch between a **Horizontal Toolbar** and a sleek **Vertical Dock** with a single click.
-* **True Desktop Pass-Through:** Transparent overlay lets you draw on screen, then click directly through to apps underneath using native Win32 `WS_EX_TRANSPARENT`.
-* **Built-in Presentation Suite:** Includes an integrated live **Keystroke Visualizer**, **Spotlight**, **Magnifier**, **Laser Pointer**, and **Numbered Step Badges**—eliminating the need to run 3+ separate utilities.
-* **Interactive Whiteboard & Paper Notebooks:** 6 background templates (Whiteboard, Graph Paper, Ruled Notebook, Dot Matrix, Greenboard, Frosted Glass) plus **Split-Screen layouts** (`◧` / `◨`) and multi-page notebooks.
+A purple dot on the folder marks unsaved changes. Scribo prompts before closing, creating a new session or opening another one when there are unsaved edits. Cancel keeps your current work. Saves write a temporary file beside the destination before replacing it. Save explicitly during long sessions. There is no crash recovery or automatic cloud backup.
 
----
+## Annotate and present
 
-## 🎨 Feature Overview
+![Scribo toolbar with board navigation, the session folder and the screenshot camera](assets/toolbar-preview.png)
 
-### 1. ✏️ Drawing & Inking Tools
-* **Pen (`P`):** Fluid, pressure-sensitive freehand vector pen.
-* **Highlighter (`H`):** Semi-transparent ink designed for highlighting code, terminal logs, and text without obscuring content.
-* **Laser Pointer (`L`):** Self-fading pointer trail that automatically evaporates after ~1.3 seconds, keeping your screen uncluttered.
-* **Stroke Eraser (`E`):** Instant, single-click stroke deletion. Click again to return directly to cursor mode.
-* **Select & Transform (`S`):** Lasso or click elements to move, recolor, resize, or delete them.
-  * **Hold-to-Select Gesture:** Hold a modifier key (e.g. `Alt`) to temporarily enter select mode, drag an item, and release to instantly resume drawing.
+- **Tools.** Click an active drawing tool again to return to the cursor. Select a color from the palette and set the stroke thickness from 1 to 40 pixels. The fine, medium and bold presets use 2, 5 and 12 pixels.
+- **Select.** Click or lasso annotations to move, resize, recolor or delete them. Hold `Alt` while drawing to select temporarily. Change the hold key in Settings. The eraser removes ink strokes. Use Select and Delete for notes, badges and filled shapes.
+- **Shapes.** Open the shape dropdown or right-click the tool. Choose a rectangle, ellipse, line, arrow or double arrow. Fill applies to rectangles and ellipses. After drawing a shape, Scribo returns to the cursor.
+- **Text.** Click to type. `Enter` commits, `Shift+Enter` inserts a line break and `Esc` cancels the edit. With Text active, double-click a note to reopen it. The typography menu has ten fonts, size presets from 14 to 96 pixels and bold, italic and underline controls.
+- **Numbered steps.** Click to stamp badges. Each canvas has its own sequence. Right-click the badge tool to restart at 1.
+- **Boards.** Choose white, grid, ruled, dots, greenboard or frosted glass. All pages use the same paper and split layout. The exposed half of a split stays available for other apps. Switching sides moves the canvas with the paper. Switch to Full to reveal ink outside the split width.
+- **History.** The desktop and each page keep up to 100 edits independently, including text, filled shapes, badges, moves, formatting, deletion and clearing. Switching pages preserves history. Opening a file starts fresh history.
+- **Presentation.** Use spotlight, a 2× magnifier, cursor halo, click rings and laser trails. Laser ink fades after about two seconds by default. Disable vanishing ink in Settings to keep laser marks as ordinary ink.
 
-### 2. 📐 Geometric Shapes (Split Button)
-* **Shapes Library:** Rectangle, Circle / Ellipse, Single Arrow (`A`), Double Arrow, and Straight Line.
-* **Semi-Transparent Shape Fill:** Toggle fill to draw highlighted boxes and shaded callouts.
-* **Auto-Revert Workflow:** Automatically switches back to the Cursor mode as soon as a shape is drawn, preventing accidental duplicate shapes.
-* **Dropdown Flyout:** Click the chevron arrow or right-click the Shape icon to select your preferred geometry.
+## Keyboard shortcuts
 
-### 3. 🔤 Typography & Text Tool (Split Button)
-* **In-Place Text Notes (`T`):** Click anywhere on screen to type sharp, scalable vector annotations.
-* **Font Family Dropdown:** Curated list of popular fonts with WYSIWYG previews:
-  * *Segoe UI*, *Arial*, *Calibri*, *Consolas (Code)*, *Comic Sans MS*, *Impact*, *Times New Roman*, *Georgia*, *Trebuchet MS*, *Verdana*.
-* **Font Size & Steppers:** Sizes from `14px` to `96px` with quick **`A-`** and **`A+`** stepper buttons.
-* **Style Toggles:** **Bold (`B`)**, *Italic (`I`)*, and <u>Underline (`U`)</u> toggles.
-* **Live In-Editor Hotkeys:** Press `Ctrl + B`, `Ctrl + I`, or `Ctrl + U` while typing to toggle styles in real time.
-* **Double-Click Re-Edit:** Double-click any existing text on screen to edit its text, font, or styling.
-
-### 4. 🔢 Numbered Step Badges (`N`)
-* Click anywhere on screen to stamp circular numbered sequence badges (**①, ②, ③...**).
-* Sequence automatically increments with each stamp.
-* **Right-click** the badge tool at any time to reset the sequence back to **1**.
-
-### 5. 📋 Whiteboards & Split-Screen Notebooks
-Switch between Desktop drawing and full-featured digital boards with independent stroke memory:
-* **6 Paper & Canvas Styles:**
-  * **Desktop (Transparent):** Annotate directly over your active applications, IDE, or browser.
-  * **Plain Whiteboard:** Clean, solid white canvas.
-  * **Grid / Graph Paper:** Crisp Slate (`#CBD5E1`) engineering grid lines.
-  * **Ruled Notebook:** Notebook-blue (`#93C5FD`) horizontal ruled lines (36px ruling).
-  * **Dot Matrix Grid:** Modern bullet-journal dot matrix (`#94A3B8`).
-  * **Classroom Greenboard:** Chalkboard green (`#1B4D3E`) with **Smart Pen Auto-Contrast** (automatically turns dark pen white).
-  * **Frosted Glass:** Translucent tinted overlay (`#DCF8FAFC`).
-* **Screen Layout Modes:**
-  * **Full:** Fullscreen board canvas.
-  * **Split-Left (`◧`):** Left-half board; right-half desktop pass-through.
-  * **Split-Right (`◨`):** Right-half board; left-half desktop pass-through.
-* **Multi-Page Notebook:**
-  * Dedicated `Prev`, `Next`, and `+ Blank Page` buttons with live page indicator (`1/1`, `1/2`...).
-  * Each page retains its own independent drawing canvas.
-  * Desktop annotations and board notes are isolated—switching between them never erases your work.
-
-### 6. 🔦 Focus & Presentation FX
-* **Spotlight (`F`):** Dims the screen with a dark vignette while leaving a circular spotlight following your cursor to direct attention.
-* **Live Magnifier (`M`):** Floating 2× optical zoom loupe with crosshair reticle.
-* **Eye Icon (Hide/Reveal):** Temporarily toggle the visibility of all drawings with a single click without clearing the canvas.
-* **Keystroke Visualizer:** Displays live keyboard shortcuts (e.g. `Ctrl + Shift + P`) on screen using animated floating pill badges. Default disabled, easily toggled in settings.
-
-### 7. 🎨 Color Palette & Stroke Width
-* **12 Curated Neo-Pop Swatches:** High-contrast palette designed for dark and light backgrounds with bouncy spring hover animations.
-* **4-Step Thickness Slider:** Adjust stroke and shape line weight with a quick slider and numerical indicator.
-
-### 8. 📸 Screen Capture & Export
-* **1-Click Screenshot:** Captures your screen together with all annotations directly to the Windows Clipboard.
-* Integrated Windows System Tray balloon notification confirms when the screenshot is ready to paste.
-
----
-
-## ⌨️ Keyboard Shortcuts
+These are the defaults while the toolbar or drawing surface has focus. Scribo requests global restore shortcuts only while minimized. If another app already uses both shortcuts, click the tray icon or taskbar button. Single-key tools stay inactive while you type a note.
 
 | Shortcut | Action |
-| :--- | :--- |
-| **`Alt + S`** / **`F8`** | Summon / Toggle Scribo from System Tray (Configurable) |
-| **`P`** | Pen Tool |
-| **`H`** | Highlighter Tool |
-| **`L`** | Laser Pointer (auto-fading trail) |
-| **`T`** | Text Tool (Click on screen to type) |
-| **`N`** | Numbered Step Badge (①, ②, ③...) |
-| **`E`** | Stroke Eraser |
-| **`S`** | Select / Transform Tool |
-| **`B`** | Toggle Board Mode (Desktop ⇄ Whiteboard) |
-| **`F`** | Spotlight Focus Mode |
-| **`M`** | Magnifier / 2× Zoom Loupe |
-| **`Ctrl + Z`** | Undo last stroke / action |
-| **`Ctrl + Y`** | Redo last action |
-| **`Ctrl + K`** | Clear active canvas |
-| **`Ctrl + B`** *(in text)* | Toggle Bold |
-| **`Ctrl + I`** *(in text)* | Toggle Italic |
-| **`Ctrl + U`** *(in text)* | Toggle Underline |
-| **`Esc`** | Exit current tool / return to Cursor pass-through mode |
+| --- | --- |
+| `Alt+S` or `F8` | Restore Scribo from the tray or taskbar |
+| `Ctrl+N`, `Ctrl+O` | New session, open session |
+| `Ctrl+S`, `Ctrl+Shift+S` | Save, save as |
+| `Ctrl+E`, `C` | Export drawing as PNG, open screenshot menu |
+| `P`, `H`, `L`, `E` | Pen, highlighter, laser, stroke eraser |
+| `S`, `T`, `N` | Select, text, numbered badge |
+| `R`, `A`, `D`, `I` | Current shape, arrow, double arrow, line |
+| `B` | Toggle desktop and last board style |
+| `Ctrl+Page Up`, `Ctrl+Page Down` | Previous or next board page. Next appends a page at the end. |
+| `Ctrl+Enter` | Insert a blank page after the current board page |
+| `F`, `M`, `V` | Toggle spotlight, magnifier, drawing visibility |
+| `Ctrl+Z`, `Ctrl+Y` or `Ctrl+Shift+Z` | Undo, redo |
+| `Delete` or `Backspace` | Delete selected annotations |
+| `K` or `Ctrl+K` | Clear the active canvas |
+| `Ctrl+B`, `Ctrl+I`, `Ctrl+U` | Toggle bold, italic or underline while editing text |
+| `Esc` | Cancel a text edit, or dismiss menus and return to the cursor |
 
----
+## Settings and limits
 
-## ⚙️ Settings & Customization
+Use the gear to change the toolbar orientation, one-key shortcuts, hold-to-select key, tray behavior, notifications and presentation aids. The optional keystroke visualizer shows Ctrl, Alt and Windows shortcuts plus navigation and function keys. Ordinary typing stays hidden. Disable it before presenting sensitive shortcuts. Minimizing hides the overlay, pauses cursor tracking and releases the keyboard hook. The hook also stays off when both hold-to-select and the visualizer are disabled.
 
-Click the **Settings (⚙️)** icon on the toolbar to configure:
-* **Summon Hotkey:** Choose between `Alt + S (Default)`, `F8`, `Ctrl + Shift + S`, or `Ctrl + Alt + D`.
-* **Hold-to-Select Key:** Choose between `Alt (Default)`, `Ctrl`, `Shift`, `Space`, or `Disabled`.
-* **Keystroke Visualizer:** Enable or disable live shortcut overlay display.
-* **Default Toolbar Dock:** Choose between `Horizontal` or `Vertical`.
-* **Launch on Startup:** Toggle automatic startup with Windows.
+Settings normally live in `%APPDATA%\Scribo\settings.json`. To use portable settings, put a writable `settings.json` containing `{}` beside the executable before launch.
 
----
+- Coordinates use WPF logical units. A smaller screen or split view can clip content. The file retains the original positions.
+- Version 1 session files support up to 500 board pages, 50,000 annotations, one million ink points, 100,000 characters per note and 64 MiB per file. PNG drawing export is capped at 64 million pixels.
+- Scribo uses the Windows desktop for screenshots. Protected windows may appear blank.
 
-## 🚀 Getting Started
+## Build and test
 
-### Prerequisites
-* **Operating System:** Windows 10 (1809+) or Windows 11
-* **Runtime:** [.NET 9.0 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (or [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) to build)
+Run these commands on Windows with the .NET 9 SDK.
 
-### Running from Source
-1. Clone the repository:
-   ```powershell
-   git clone https://github.com/0xPyAI/scribo.git
-   cd scribo
-   ```
-2. Build and run:
-   ```powershell
-   dotnet run
-   ```
-3. Or double-click `run.bat` in the project root (it automatically launches the compiled `.exe` if available, or compiles via `dotnet run`).
-
-### Building Binaries & Output Paths
-
-| Build Type | Command | Executable Output Path |
-| :--- | :--- | :--- |
-| **Debug Build** | `dotnet build` | `bin\Debug\net9.0-windows\Scribo.exe` |
-| **Release Build** | `dotnet build -c Release` | `bin\Release\net9.0-windows\Scribo.exe` |
-| **Self-Contained Publish** | `dotnet publish -c Release -r win-x64 --self-contained true` | `bin\Release\net9.0-windows\win-x64\publish\Scribo.exe` |
-| **Single-File Publish** | `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true` | `bin\Release\net9.0-windows\win-x64\publish\Scribo.exe` |
-
-> [!NOTE]
-> When downloading the **Full Release ZIP**, `Scribo.exe` is located **directly in the root of the extracted folder** (`.\Scribo.exe`).
-
----
-
-## 🏗️ Project Architecture
-
-```
-scribo/
-├── App.xaml / App.xaml.cs          # Application entry, single-instance mutex & crash guards
-├── AppSettings.cs                  # Persistent JSON settings engine (%AppData% & portable)
-├── Logger.cs                       # Production thread-safe rolling log manager
-├── MainWindow.xaml / .cs           # Neo-Pop floating toolbar, dock logic & controls
-├── OverlayWindow.xaml / .cs        # Fullscreen transparent DWM inking canvas & presentation tools
-├── SettingsWindow.xaml / .cs       # Unified hotkeys section, key capture & presentation toggles
-├── NativeMethods.cs                # Win32 user32/gdi32 P/Invoke & low-level hooks
-├── ScreenCaptureHelper.cs          # Leak-proof screen & annotation capture to clipboard/file
-├── ShapeHelper.cs                  # Geometric vector calculation for arrows & lines
-├── TrayHelper.cs                   # Native Windows notification area system tray integration
-├── Scribo.csproj                   # .NET 9.0 Windows desktop project definition with metadata
-├── app.manifest                    # PerMonitorV2 High-DPI, Win10/11 compatibility manifest
-├── app.ico                         # Multi-resolution embedded application & tray icon
-├── icon/                           # Custom vector-styled toolbar PNG icons
-└── run.bat                         # Quick launch batch script
+```powershell
+dotnet build Scribo.csproj -c Release
+dotnet test tests/Scribo.Tests.csproj -c Release
 ```
 
----
+The Release build is in `bin\Release\net9.0-windows\`. To publish a self-contained Windows x64 build, run `dotnet publish Scribo.csproj -c Release -r win-x64 --self-contained true`. The output goes to `bin\Release\net9.0-windows\win-x64\publish\`.
 
-## 📄 License
+## Architecture
+
+| Source | Responsibility |
+| --- | --- |
+| `App.xaml.cs`, `AppSettings.cs`, `Logger.cs` | Startup, single-instance behavior, preferences and logs |
+| `MainWindow.xaml`, `MainWindow.xaml.cs`, `MainWindow.Sessions.cs` | Toolbar, shortcuts, file dialogs and save prompts |
+| `OverlayWindow.xaml`, `OverlayWindow.xaml.cs`, `ShapeHelper.cs` | InkCanvas, editing gestures, boards, shapes and effects |
+| `CanvasState.cs`, `DrawingDocument.cs`, `CanvasVisuals.cs` | Immutable annotations, per-page history, WPF rendering and PNG export |
+| `SessionFile.cs`, `AtomicFile.cs` | Versioned JSON, validation and file replacement |
+| `NativeMethods.cs`, `ScreenCaptureHelper.cs`, `TrayHelper.cs` | Win32 integration, screen capture and system tray |
+
+## License
 
 This project is open-source and available under the [MIT License](LICENSE).

@@ -24,3 +24,6 @@ jobs:
 
     - name: Build Release
       run: dotnet build Scribo.csproj -c Release --no-restore
+
+    - name: Run session and WPF tests
+      run: dotnet test tests/Scribo.Tests.csproj -c Release
