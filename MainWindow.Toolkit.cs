@@ -70,6 +70,11 @@ public partial class MainWindow
     private bool HandleToolShortcut(Key key, ModifierKeys modifiers, bool repeat)
     {
         if (_toolBusy || _ghost) return true;
+        if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.G)
+        {
+            if (!repeat) StartGuide();
+            return true;
+        }
         if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.R)
         {
             if (!repeat) ToggleRecording();
@@ -264,6 +269,7 @@ public partial class MainWindow
         Section("CAPTURE",
             new Tile(_recordBar == null ? "Record screen" : "Stop recording", "\uE714", ToggleRecording,
                 "Record an area with optional camera and microphone · Ctrl+Shift+R", _recordBar != null),
+            new Tile("Create guide", "\uE8A5", StartGuide, "Make a guide from screenshots of clicks · Ctrl+Shift+G"),
             new Tile("To board", "\uE8B9", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Board)), "Capture an area on a new board · Ctrl+Shift+B"),
             new Tile("Area & redact", "\uE722", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Review)), "Select, redact, pixelate or blur · Ctrl+Shift+A"),
             new Tile("Extract text", "\uE8D2", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Recognize)), "Extract English text offline · Ctrl+Shift+T"),

@@ -239,6 +239,12 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        if (_guide != null)
+        {
+            e.Cancel = true;
+            _guide.Finish();
+            return;
+        }
         if (_recordBar != null)
         {
             e.Cancel = true;
@@ -353,6 +359,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
+            if (_guide != null) { _guide.Finish(); return; }
             Visibility = Visibility.Visible;
             WindowState = WindowState.Normal;
             Topmost = true;

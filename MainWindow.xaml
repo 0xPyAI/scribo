@@ -1980,6 +1980,8 @@
                                             Content="Extract text…" FontWeight="SemiBold" ToolTip="Ctrl+Shift+T"/>
                                     <Button x:Name="btnRecord" Style="{StaticResource ShapeMenuItemStyle}" Click="Record_Click"
                                             Content="Record screen…" FontWeight="SemiBold" ToolTip="Ctrl+Shift+R"/>
+                                    <Button Style="{StaticResource ShapeMenuItemStyle}" Click="Guide_Click"
+                                            Content="Create guide…" FontWeight="SemiBold" ToolTip="Ctrl+Shift+G"/>
                                     <TextBlock Text="ALL DISPLAYS" Foreground="#4F46E5" Margin="6,10,6,6" FontSize="10" FontWeight="Bold"/>
                                     <!-- Option 1: Copy to Clipboard -->
                                     <Button x:Name="btnCopyClipboard"

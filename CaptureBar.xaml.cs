@@ -63,6 +63,7 @@ internal partial class CaptureBar : Window
     internal void SetPaused(bool paused)
     {
         pause.Content = paused ? "Resume" : "Pause";
+        detail.Text = (paused ? "Clicks ignored" : "Capturing clicks") + (GlobalStop ? "   ·   Ctrl+Shift+F10" : "");
         indicator.Fill = paused ? ToolDialog.Yellow : Brushes.Tomato;
     }
 

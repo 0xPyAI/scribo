@@ -107,6 +107,19 @@ Recording uses a separately installed [FFmpeg Windows build](https://ffmpeg.org/
 
 Choose an area from 64 × 64 pixels up to 32 megapixels. Video dimensions round down to even numbers for H.264. Protected content can appear blank. A crash can leave an unfinished recording in the destination folder. Drawing recovery covers session data only.
 
+### Create a step-by-step guide
+
+Use **Camera → Create guide** (`Ctrl+Shift+G`) to turn clicks into a walkthrough. [Download the sample HTML](examples/Invite-a-teammate.html) and open it locally to try a three-step guide with fictional data.
+
+1. Name the guide, then drag over the app you want to show. Scribo hides its toolbar and drawings. Each left or right click inside the area captures a screenshot and marks the clicked position. The counter shows how many steps are ready.
+2. Pause before entering private details. The guide tool does not log keystrokes, but any visible text can appear in a screenshot. Click **Review** or use `Ctrl+Shift+F10` when shown on the bar.
+3. Review each step. Edit its caption, move it earlier or later, click the image to move the marker, or remove a step. **Read label near click** uses local English OCR to suggest a caption. **Redact image** changes the screenshot, so check the caption separately.
+4. Save one self-contained HTML file with the reviewed images and captions. Hover over a screenshot or focus it to see the details under the numbered marker. No web service or FFmpeg installation is required.
+
+[![Scribo guide editor with step ordering, screenshot redaction, caption editing and offline HTML export](assets/guide.png)](assets/guide.png)
+
+The guide stays in memory until export. It is separate from drawing recovery. Capture is limited to 80 steps or 64 MiB of encoded image data. Screenshots fit within 1920 × 1080. Rapid clicks within 300 ms are grouped and very brief clicks can be missed. A drag records its starting point.
+
 ## Save and share
 
 | What you want | Where to find it | What the file contains |
@@ -162,6 +175,7 @@ These are the defaults while the toolbar or drawing surface has focus. Scribo re
 | `Ctrl+Shift+A`, `Ctrl+Shift+B` | Capture and review an area, capture directly to a new board |
 | `Ctrl+Shift+T` | Select an area to recognize English text |
 | `Ctrl+Shift+R`, `Ctrl+Shift+F10` | Start or stop a video, stop from another app when shown on the bar |
+| `Ctrl+Shift+G` | Capture a step-by-step guide |
 | `Ctrl+I`, `Ctrl+V` | Insert or paste an image outside text editing |
 | `Ctrl+N`, `Ctrl+O` | New session, open session |
 | `Ctrl+Shift+O` | Recent sessions and recovery |
@@ -217,6 +231,7 @@ The Release build is in `bin\Release\net9.0-windows\`. To publish a self-contain
 | `RegionWindow.cs`, `MainWindow.Capture.cs`, `CaptureReview.cs`, `PrivacyEditor.cs` | Selection, import, privacy edits and output |
 | `ImageData.cs`, `TextExtraction.cs` | Embedded images and offline English OCR |
 | `RecordingSetup.cs`, `VideoEncoder.cs`, `Mp4Recorder.cs`, `EncoderJob.cs` | Optional capture devices, video encoding and process lifetime |
+| `GuideCapture.cs`, `GuideSession.cs`, `GuideReview.cs`, `GuideFile.cs` | Click capture, step editing and self-contained HTML guides |
 | `NativeMethods.cs`, `ScreenCaptureHelper.cs`, `TrayHelper.cs` | Win32 integration, screen capture and system tray |
 
 ## License
