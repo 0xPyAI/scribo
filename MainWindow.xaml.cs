@@ -239,6 +239,13 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        if (_recordBar != null)
+        {
+            e.Cancel = true;
+            _closeAfterRecording = true;
+            RequestRecordingStop();
+            return;
+        }
         if (_fileBusy || _toolBusy)
         {
             e.Cancel = true;
@@ -1131,6 +1138,7 @@ public partial class MainWindow : Window
 
     private void BtnScreenshot_Click(object sender, RoutedEventArgs e)
     {
+        btnRecord.Content = _recordBar == null ? "Record screen…" : "Stop recording";
         screenshotPopup.IsOpen = true;
     }
 

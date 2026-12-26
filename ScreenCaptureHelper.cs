@@ -8,16 +8,7 @@ namespace Scribo;
 
 internal static class ScreenCaptureHelper
 {
-    public static BitmapSource CaptureScreen()
-    {
-        // BitBlt uses physical device pixels. WPF's SystemParameters are in logical units.
-        return CaptureRegion(
-            NativeMethods.GetSystemMetrics(NativeMethods.SM_XVIRTUALSCREEN),
-            NativeMethods.GetSystemMetrics(NativeMethods.SM_YVIRTUALSCREEN),
-            NativeMethods.GetSystemMetrics(NativeMethods.SM_CXVIRTUALSCREEN),
-            NativeMethods.GetSystemMetrics(NativeMethods.SM_CYVIRTUALSCREEN))
-            ?? throw new InvalidOperationException("Windows could not capture the screen. Please try again.");
-    }
+    public static BitmapSource CaptureScreen() => CaptureArea.Desktop.Capture();
 
     public static BitmapSource? CaptureRegion(int x, int y, int width, int height)
     {

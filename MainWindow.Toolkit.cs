@@ -35,7 +35,7 @@ public partial class MainWindow
         };
         overlay.IsVisibleChanged += (_, _) =>
         {
-            if (!overlay.IsVisible) { EndGhost(); EndLinkRequest(); }
+            if (!overlay.IsVisible) { EndGhost(); EndLinkRequest(); RequestRecordingStop(); }
         };
         overlay.ReplayChanged += RefreshPresentation;
         overlay.DocumentChanged += RefreshPresentation;
@@ -70,6 +70,11 @@ public partial class MainWindow
     private bool HandleToolShortcut(Key key, ModifierKeys modifiers, bool repeat)
     {
         if (_toolBusy || _ghost) return true;
+        if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.R)
+        {
+            if (!repeat) ToggleRecording();
+            return true;
+        }
         if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key is Key.A or Key.B or Key.T)
         {
             var task = key == Key.A ? AreaTask.Review : key == Key.B ? AreaTask.Board : AreaTask.Recognize;
@@ -257,6 +262,8 @@ public partial class MainWindow
             new Tile(_overlayWindow.IsReplaying ? "Stop replay" : "Replay ink", "\uE768", () => RunTool(Replay), Active: _overlayWindow.IsReplaying),
             new Tile("Tool wheel", "\uECA5", ShowWheel, "Right-click a drawing surface or press F2"));
         Section("CAPTURE",
+            new Tile(_recordBar == null ? "Record screen" : "Stop recording", "\uE714", ToggleRecording,
+                "Record an area with optional camera and microphone · Ctrl+Shift+R", _recordBar != null),
             new Tile("To board", "\uE8B9", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Board)), "Capture an area on a new board · Ctrl+Shift+B"),
             new Tile("Area & redact", "\uE722", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Review)), "Select, redact, pixelate or blur · Ctrl+Shift+A"),
             new Tile("Extract text", "\uE8D2", () => RunToolAsync(() => CaptureAreaAsync(AreaTask.Recognize)), "Extract English text offline · Ctrl+Shift+T"),

@@ -1978,6 +1978,8 @@
                                             Content="Crop &amp; redact…" FontWeight="SemiBold" ToolTip="Ctrl+Shift+A"/>
                                     <Button Style="{StaticResource ShapeMenuItemStyle}" Click="Area_Click" Tag="Recognize"
                                             Content="Extract text…" FontWeight="SemiBold" ToolTip="Ctrl+Shift+T"/>
+                                    <Button x:Name="btnRecord" Style="{StaticResource ShapeMenuItemStyle}" Click="Record_Click"
+                                            Content="Record screen…" FontWeight="SemiBold" ToolTip="Ctrl+Shift+R"/>
                                     <TextBlock Text="ALL DISPLAYS" Foreground="#4F46E5" Margin="6,10,6,6" FontSize="10" FontWeight="Bold"/>
                                     <!-- Option 1: Copy to Clipboard -->
                                     <Button x:Name="btnCopyClipboard"

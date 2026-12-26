@@ -92,6 +92,21 @@ Open the camera (`C`) and choose an area action. Drag across the frozen screen, 
 
 **Use Redact for sensitive details.** It replaces the selected pixels with solid black before output. Check every edge. Blur and pixelation can leave details readable. Editing a copy does not change the original file, other board pages or previous clipboard entries.
 
+### Record a video
+
+Recording uses a separately installed [FFmpeg Windows build](https://ffmpeg.org/download.html#build-windows) with `gdigrab`, DirectShow, `libx264` and AAC. Add its `bin` folder to `PATH` before launching Scribo or choose the installed `ffmpeg.exe` in the recording dialog. Only video recording needs FFmpeg.
+
+1. Choose **Camera → Record screen** (`Ctrl+Shift+R`). Drag over the area or press `Enter` for all displays. Select 15 or 30 fps and optionally limit the video to 1920 × 1080.
+2. Leave both devices **Off** for a silent screen recording. To narrate or add a webcam inset, choose **Find devices** and select the inputs. The camera appears in the lower right. Only the selected audio input is recorded.
+3. Choose the MP4 destination. A three-second countdown gives you time to cancel. The recording includes visible apps and ink in the selected rectangle. Move the toolbar outside it if needed.
+4. Click **Stop** on the floating bar. When available, `Ctrl+Shift+F10` also works from another app. Minimizing or closing Scribo ends the recording. Wait for saving to finish.
+
+<p align="center">
+  <a href="assets/recording.png"><img src="assets/recording.png" width="430" alt="Recording settings with the pointer on, 30 fps video and both optional devices off"></a>
+</p>
+
+Choose an area from 64 × 64 pixels up to 32 megapixels. Video dimensions round down to even numbers for H.264. Protected content can appear blank. A crash can leave an unfinished recording in the destination folder. Drawing recovery covers session data only.
+
 ## Save and share
 
 | What you want | Where to find it | What the file contains |
@@ -132,7 +147,7 @@ These files can contain private material. Scribo stores them in `%LOCALAPPDATA%\
 
 ## Keyboard shortcuts
 
-These are the defaults while the toolbar or drawing surface has focus. Scribo requests global restore shortcuts only while minimized. If another app already uses both shortcuts, click the tray icon or taskbar button. Single-key tools stay inactive while you type a note.
+These are the defaults while the toolbar or drawing surface has focus. Scribo requests global restore shortcuts only while minimized. If another app already uses both shortcuts, click the tray icon or taskbar button. The floating capture bar requests a global stop shortcut only while open and shows it when available. Single-key tools stay inactive while you type a note.
 
 | Shortcut | Action |
 | --- | --- |
@@ -146,6 +161,7 @@ These are the defaults while the toolbar or drawing surface has focus. Scribo re
 | `Ctrl+Shift+C` | Quick save a screenshot of all displays |
 | `Ctrl+Shift+A`, `Ctrl+Shift+B` | Capture and review an area, capture directly to a new board |
 | `Ctrl+Shift+T` | Select an area to recognize English text |
+| `Ctrl+Shift+R`, `Ctrl+Shift+F10` | Start or stop a video, stop from another app when shown on the bar |
 | `Ctrl+I`, `Ctrl+V` | Insert or paste an image outside text editing |
 | `Ctrl+N`, `Ctrl+O` | New session, open session |
 | `Ctrl+Shift+O` | Recent sessions and recovery |
@@ -200,6 +216,7 @@ The Release build is in `bin\Release\net9.0-windows\`. To publish a self-contain
 | `WindowInk.cs`, `MainWindow.WindowInk.cs` | Foreground window links and position tracking |
 | `RegionWindow.cs`, `MainWindow.Capture.cs`, `CaptureReview.cs`, `PrivacyEditor.cs` | Selection, import, privacy edits and output |
 | `ImageData.cs`, `TextExtraction.cs` | Embedded images and offline English OCR |
+| `RecordingSetup.cs`, `VideoEncoder.cs`, `Mp4Recorder.cs`, `EncoderJob.cs` | Optional capture devices, video encoding and process lifetime |
 | `NativeMethods.cs`, `ScreenCaptureHelper.cs`, `TrayHelper.cs` | Win32 integration, screen capture and system tray |
 
 ## License
